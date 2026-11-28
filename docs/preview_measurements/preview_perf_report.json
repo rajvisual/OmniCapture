@@ -1,0 +1,325 @@
+{
+  "timestamp": "2026-11-28 23:24:04",
+  "phone_connected": true,
+  "device_id": "f26af2900121",
+  "resize_refit_latencies": {
+    "960x560_100dpi": {
+      "window_size": [
+        960,
+        560
+      ],
+      "dpi_pct": 100,
+      "canvas_size": [
+        960,
+        560
+      ],
+      "median_ms": 11.05,
+      "max_ms": 15.52,
+      "min_ms": 9.43,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "960x560_125dpi": {
+      "window_size": [
+        960,
+        560
+      ],
+      "dpi_pct": 125,
+      "canvas_size": [
+        1200,
+        700
+      ],
+      "median_ms": 13.82,
+      "max_ms": 20.34,
+      "min_ms": 11.4,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "960x560_150dpi": {
+      "window_size": [
+        960,
+        560
+      ],
+      "dpi_pct": 150,
+      "canvas_size": [
+        1440,
+        840
+      ],
+      "median_ms": 16.68,
+      "max_ms": 21.24,
+      "min_ms": 14.07,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1100x650_100dpi": {
+      "window_size": [
+        1100,
+        650
+      ],
+      "dpi_pct": 100,
+      "canvas_size": [
+        1100,
+        650
+      ],
+      "median_ms": 13.8,
+      "max_ms": 16.18,
+      "min_ms": 10.66,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1100x650_125dpi": {
+      "window_size": [
+        1100,
+        650
+      ],
+      "dpi_pct": 125,
+      "canvas_size": [
+        1375,
+        812
+      ],
+      "median_ms": 16.28,
+      "max_ms": 21.58,
+      "min_ms": 13.1,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1100x650_150dpi": {
+      "window_size": [
+        1100,
+        650
+      ],
+      "dpi_pct": 150,
+      "canvas_size": [
+        1650,
+        975
+      ],
+      "median_ms": 19.07,
+      "max_ms": 24.32,
+      "min_ms": 15.64,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1366x720_100dpi": {
+      "window_size": [
+        1366,
+        720
+      ],
+      "dpi_pct": 100,
+      "canvas_size": [
+        1366,
+        720
+      ],
+      "median_ms": 15.3,
+      "max_ms": 19.88,
+      "min_ms": 12.13,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1366x720_125dpi": {
+      "window_size": [
+        1366,
+        720
+      ],
+      "dpi_pct": 125,
+      "canvas_size": [
+        1707,
+        900
+      ],
+      "median_ms": 18.83,
+      "max_ms": 23.15,
+      "min_ms": 14.99,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1366x720_150dpi": {
+      "window_size": [
+        1366,
+        720
+      ],
+      "dpi_pct": 150,
+      "canvas_size": [
+        2049,
+        1080
+      ],
+      "median_ms": 2.69,
+      "max_ms": 3.86,
+      "min_ms": 2.38,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1920x1080_100dpi": {
+      "window_size": [
+        1920,
+        1080
+      ],
+      "dpi_pct": 100,
+      "canvas_size": [
+        1920,
+        1080
+      ],
+      "median_ms": 2.83,
+      "max_ms": 3.2,
+      "min_ms": 2.37,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1920x1080_125dpi": {
+      "window_size": [
+        1920,
+        1080
+      ],
+      "dpi_pct": 125,
+      "canvas_size": [
+        2400,
+        1350
+      ],
+      "median_ms": 31.18,
+      "max_ms": 39.19,
+      "min_ms": 25.82,
+      "budget_ms": 100.0,
+      "passed": true
+    },
+    "1920x1080_150dpi": {
+      "window_size": [
+        1920,
+        1080
+      ],
+      "dpi_pct": 150,
+      "canvas_size": [
+        2880,
+        1620
+      ],
+      "median_ms": 42.91,
+      "max_ms": 49.14,
+      "min_ms": 35.42,
+      "budget_ms": 100.0,
+      "passed": true
+    }
+  },
+  "state_screenshots": {
+    "no_device": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_01_no_device_canvas.png",
+    "connecting": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_02_connecting_canvas.png",
+    "live": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_03_live_1080p_canvas.png",
+    "no_signal": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_04_no_signal_canvas.png",
+    "error": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_05_error_one_fix_canvas.png",
+    "recording": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_06_recording_active_canvas.png",
+    "preview_off": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_07_preview_off_canvas.png"
+  },
+  "latency_measurements": {
+    "median_ms": 41.94,
+    "min_ms": 34.21,
+    "max_ms": 99.03,
+    "budget_ms": 250.0,
+    "passed": true
+  },
+  "memory_soak_test": {
+    "initial_rss_mb": 88.45,
+    "final_rss_mb": 88.48,
+    "growth_mb": 0.03,
+    "budget_mb": 20.0,
+    "passed": true
+  },
+  "recording_performance_runs": [
+    {
+      "preview_mode": "full",
+      "run_index": 1,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 98.3,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "full",
+      "run_index": 2,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 99.7,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "full",
+      "run_index": 3,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 99.2,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "low",
+      "run_index": 1,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 100.0,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "low",
+      "run_index": 2,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 100.0,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "low",
+      "run_index": 3,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 99.3,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "off",
+      "run_index": 1,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 100.0,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "off",
+      "run_index": 2,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 85.4,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    },
+    {
+      "preview_mode": "off",
+      "run_index": 3,
+      "phone_connected": true,
+      "ui_process_cpu_pct": 0.0,
+      "total_cpu_pct": 99.7,
+      "ffmpeg_dropped_frames": 0,
+      "passed_budget": true
+    }
+  ],
+  "stress_test_results": {
+    "rapid_mode_switching": {
+      "status": "PASS",
+      "duration_sec": 1.58
+    },
+    "preview_power_toggle": {
+      "status": "PASS",
+      "is_off": false
+    },
+    "camera_disconnect_recovery": {
+      "status": "PASS"
+    },
+    "fullscreen_recording_safety": {
+      "status": "PASS"
+    },
+    "continuous_resize_stability": {
+      "status": "PASS",
+      "cycles": 29
+    }
+  }
+}

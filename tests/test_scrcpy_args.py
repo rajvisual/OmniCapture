@@ -67,5 +67,22 @@ class TestScrcpyArgs(unittest.TestCase):
         self.assertIn("--record-format=mp4", cmd)
         self.assertIn("--no-playback", cmd)
 
+    def test_camera_orientation_matches_recording(self):
+        # Back camera must default to 90° orientation so preview and recording agree
+        opts = {
+            "camera_facing": "back",
+            "record_file": "recordings/test_cam.mp4"
+        }
+        cmd = self.engine.build_command("record_camera", opts)
+        self.assertIn("--capture-orientation=90", cmd)
+        self.assertIn("--record-orientation=90", cmd)
+
+    def test_custom_orientation_flag(self):
+        opts = {
+            "orientation": 180
+        }
+        cmd = self.engine.build_command("mirror", opts)
+        self.assertIn("--orientation=180", cmd)
+
 if __name__ == "__main__":
     unittest.main()

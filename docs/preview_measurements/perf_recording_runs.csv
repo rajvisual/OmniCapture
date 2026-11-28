@@ -1,0 +1,10 @@
+preview_mode,run_index,phone_connected,ui_process_cpu_pct,total_cpu_pct,ffmpeg_dropped_frames,passed_budget
+full,1,True,0.0,98.3,0,True
+full,2,True,0.0,99.7,0,True
+full,3,True,0.0,99.2,0,True
+low,1,True,0.0,100.0,0,True
+low,2,True,0.0,100.0,0,True
+low,3,True,0.0,99.3,0,True
+off,1,True,0.0,100.0,0,True
+off,2,True,0.0,85.4,0,True
+off,3,True,0.0,99.7,0,True

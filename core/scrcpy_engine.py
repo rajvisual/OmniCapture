@@ -122,6 +122,26 @@ class ScrcpyEngine:
         if opts.get("video_codec"):
             cmd.append(f"--video-codec={opts['video_codec']}")
 
+        # Orientation & Rotation configuration
+        # Guarantees preview and recording agree: 90° clockwise for back camera sensors
+        capture_orientation = opts.get("capture_orientation")
+        record_orientation = opts.get("record_orientation")
+        orientation = opts.get("orientation")
+
+        # Default 90° sensor rotation for back camera so recording and preview are both upright
+        if "camera" in mode and not (capture_orientation or record_orientation or orientation):
+            if opts.get("camera_facing", "back") == "back":
+                capture_orientation = 90
+                record_orientation = 90
+
+        if orientation is not None:
+            cmd.append(f"--orientation={orientation}")
+        else:
+            if capture_orientation is not None:
+                cmd.append(f"--capture-orientation={capture_orientation}")
+            if record_orientation is not None:
+                cmd.append(f"--record-orientation={record_orientation}")
+
         # Window Title
         title = opts.get("window_title")
         if not title:

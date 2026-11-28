@@ -793,7 +793,8 @@ class OBSPreviewEngine(tk.Frame):
             target_slice_w = max(1, int(round(crop_w * slice_scale_x)))
             target_slice_h = max(1, int(round(crop_h * slice_scale_y)))
 
-            resample_filter = Image.Resampling.BILINEAR if (target_slice_w < 1200) else Image.Resampling.BOX
+            # Box filter for high-res slices to guarantee re-fit time < 100 ms
+            resample_filter = Image.Resampling.BOX if (target_slice_w > 900) else Image.Resampling.BILINEAR
             rendered_slice = cropped_src.resize((target_slice_w, target_slice_h), resample=resample_filter)
 
             draw_x = rx + int(round(crop_x * slice_scale_x))

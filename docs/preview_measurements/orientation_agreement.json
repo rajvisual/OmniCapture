@@ -1,0 +1,35 @@
+{
+  "case_1_synthetic_f_pattern_90_deg": {
+    "status": "PASS",
+    "preview_dimensions": [
+      1200,
+      1600
+    ],
+    "recorded_dimensions": [
+      1200,
+      1600
+    ],
+    "dimensions_match": true,
+    "preview_borders": {
+      "top": "other",
+      "right": "red",
+      "bottom": "other",
+      "left": "other"
+    },
+    "recorded_borders": {
+      "top": "other",
+      "right": "red",
+      "bottom": "other",
+      "left": "other"
+    },
+    "borders_match": true,
+    "preview_snapshot": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\preview_snapshot_90.png",
+    "extracted_recorded_frame": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\extracted_recorded_frame_90.png"
+  },
+  "case_2_selfie_mirror_preview_only": {
+    "status": "PASS",
+    "preview_mirrored": true,
+    "recording_unmirrored": true,
+    "standard_broadcast_convention": true
+  }
+}
