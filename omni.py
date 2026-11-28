@@ -65,7 +65,7 @@ def save_config(cfg: dict):
         json.dump(cfg, f, indent=2)
 
 def print_banner():
-    print(f"OmniCapture Studio v{VERSION}")
+    print(f"OmniCapture Classic v{VERSION}")
     print("Android & PC Desktop Capture Suite\n")
 
 def get_system_status(adb: ADBManager, scrcpy: ScrcpyEngine) -> dict:
@@ -192,6 +192,17 @@ def launch_gui_app(cfg: dict):
         print("\033[90mEnsure customtkinter, pillow, and pystray are installed:\033[0m")
         print("  pip install -r requirements.txt\n")
 
+def launch_classic_app(cfg: dict):
+    """Launch the DroidCam-Style OmniCapture Classic Client GUI."""
+    try:
+        from gui.classic_client import ClassicClientApp
+        app = ClassicClientApp(cfg)
+        app.mainloop()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"\n\033[1;31m[!] Error launching Classic Client: {e}\033[0m\n")
+
 def interactive_menu(
     cfg: dict,
     adb: ADBManager,
@@ -208,7 +219,7 @@ def interactive_menu(
         dev_id = status["active_device"]["id"] if status["active_device"] else None
 
         print("""Actions:
-  [g] Launch Desktop GUI Dashboard
+  [c] Launch OmniCapture Classic (DroidCam-Style Client GUI)
   [1] Display Mirror & PC Controller
   [2] Back Camera Stream
   [3] Front Camera Stream
@@ -222,10 +233,10 @@ def interactive_menu(
   [11] Diagnostics
   [0] Exit
 """)
-        choice = input("Select an option [0-11, g]: ").strip().lower()
+        choice = input("Select an option [0-11, c]: ").strip().lower()
 
-        if choice in ("g", "gui"):
-            launch_gui_app(cfg)
+        if choice in ("c", "classic", "g", "gui"):
+            launch_classic_app(cfg)
             continue
 
         if choice == "1":
@@ -516,11 +527,17 @@ def show_diagnostics(adb: ADBManager, scrcpy: ScrcpyEngine, dev_id: Optional[str
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="OmniCapture - Display, Stealth Camera & Dual PC Recording Suite")
     parser.add_argument("--gui", action="store_true", help="Launch the modern Windows 11 GUI dashboard")
+    parser.add_argument("--studio", action="store_true", help="Launch the OmniCapture Studio broadcast GUI")
+    parser.add_argument("--classic", action="store_true", help="Launch the DroidCam-style Classic Client GUI")
     parser.add_argument("--gallery", action="store_true", help="Launch Developer Component Gallery showcase")
     subparsers = parser.add_subparsers(dest="command")
 
-    # Command: gui
+    # Command: gui / studio
     subparsers.add_parser("gui", help="Launch the modern Windows 11 GUI dashboard")
+    subparsers.add_parser("studio", help="Launch the OmniCapture Studio broadcast GUI")
+
+    # Command: classic
+    subparsers.add_parser("classic", help="Launch the DroidCam-style Classic Client GUI")
 
     # Command: mirror
     p_mirror = subparsers.add_parser("mirror", help="Mirror phone display with interactive PC control")
@@ -599,16 +616,21 @@ def main():
         app.mainloop()
         return
 
-    # If --gui flag or gui subcommand, launch GUI dashboard
-    if getattr(args, "gui", False) or args.command == "gui":
+    # If --classic flag or classic subcommand, launch DroidCam-style Classic Client
+    if getattr(args, "classic", False) or args.command == "classic":
+        launch_classic_app(cfg)
+        return
+
+    # If --gui / --studio flag or gui / studio subcommand, launch Studio dashboard
+    if getattr(args, "gui", False) or getattr(args, "studio", False) or args.command in ("gui", "studio"):
         launch_gui_app(cfg)
         return
 
     # If no command, check if running in a windowed/GUI environment or interactive terminal
     if not args.command:
         if not sys.stdin or not hasattr(sys.stdin, "isatty") or not sys.stdin.isatty():
-            # Windowed mode without console (e.g. PyInstaller GUI exe or pythonw) -> Launch GUI directly
-            launch_gui_app(cfg)
+            # Windowed mode without console (e.g. PyInstaller GUI exe or pythonw) -> Launch Classic Client
+            launch_classic_app(cfg)
             return
         interactive_menu(cfg, adb, scrcpy, recorder, uploader)
         return

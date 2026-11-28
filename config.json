@@ -18,5 +18,9 @@
     "credentials_file": "client_secrets.json",
     "token_file": "drive_token.json",
     "desktop_sync_path": ""
-  }
+  },
+  "save_folder": "E:\\github projects\\OmniCapture\\recordings",
+  "recording_format": "MP4",
+  "start_in_tray": false,
+  "appearance_mode": "Dark"
 }

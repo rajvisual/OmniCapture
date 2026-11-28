@@ -367,6 +367,7 @@ class OmniCaptureApp(ctk.CTk):
             "refresh_devices": self._on_manual_refresh,
             "open_diagnostics": self._open_diagnostics_window,
             "switch_scene": self._select_scene,
+            "switch_to_classic": self._switch_to_classic_client,
             "reset_window_size": self._reset_window_size,
             "open_hotkeys_guide": self._open_hotkeys_guide,
             "open_gallery": self._open_component_gallery,
@@ -1427,6 +1428,18 @@ class OmniCaptureApp(ctk.CTk):
             "Open source under the Apache 2.0 License.",
             parent=self
         )
+
+    def _switch_to_classic_client(self):
+        """Switch from Studio broadcast mode to focused DroidCam-style Classic Client."""
+        try:
+            self._anim_running = False
+            self.controller.stop_device_poller()
+            self.destroy()
+            from gui.classic_client import ClassicClientApp
+            app = ClassicClientApp(self.app_config)
+            app.mainloop()
+        except Exception as e:
+            print(f"Error switching to Classic Client: {e}")
 
     def _reset_window_size(self):
         self.geometry("1180x800")

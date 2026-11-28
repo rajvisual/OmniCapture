@@ -18,6 +18,14 @@ from gui.dashboard import OmniCaptureApp
 
 
 def run_studio():
+    # If launched with --classic, launch the DroidCam-style Classic Client
+    if "--classic" in sys.argv or "-c" in sys.argv:
+        from gui.classic_client import ClassicClientApp
+        cfg = load_config()
+        app = ClassicClientApp(cfg)
+        app.mainloop()
+        return
+
     # Ensure Windows AppUserModelID is registered for taskbar grouping
     try:
         import ctypes

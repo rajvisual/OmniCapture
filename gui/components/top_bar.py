@@ -294,6 +294,8 @@ class UnifiedTopBar(ctk.CTkFrame):
             {"label": "Camera Feed", "accelerator": "3", "command": lambda: h.get("switch_scene")("camera")},
             {"label": "Screen Record", "accelerator": "4", "command": lambda: h.get("switch_scene")("screen")},
             {"separator": True},
+            {"label": "Switch to Classic Client (DroidCam Layout)...", "command": h.get("switch_to_classic")},
+            {"separator": True},
             {"label": "Switch Theme (Light / Dark)", "command": self.on_toggle_theme},
             {"label": "Reset Window Size", "command": h.get("reset_window_size")},
         ]

@@ -127,6 +127,53 @@ def _draw_icon(name: str, stroke_hex: str, size: int = 32) -> Image.Image:
         d.line([12, 8, 20, 16], fill=stroke_hex, width=w)
         d.line([20, 16, 12, 24], fill=stroke_hex, width=w)
 
+    elif name == "palette" or name == "filters":
+        # Artist palette with color dots
+        d.ellipse([5, 5, 27, 26], outline=stroke_hex, width=w)
+        d.ellipse([10, 9, 13, 12], fill=stroke_hex)
+        d.ellipse([16, 7, 19, 10], fill=stroke_hex)
+        d.ellipse([22, 11, 25, 14], fill=stroke_hex)
+        d.ellipse([18, 19, 23, 24], outline=stroke_hex, width=w) # thumb hole
+
+    elif name == "dock":
+        # Split panel / dock icon
+        d.rounded_rectangle([4, 6, 28, 26], radius=2, outline=stroke_hex, width=w)
+        d.line([16, 6, 16, 26], fill=stroke_hex, width=w)
+        d.rectangle([6, 8, 14, 12], fill=stroke_hex)
+
+    elif name == "smartphone" or name == "phone":
+        # Smartphone body + speaker notch + home indicator
+        d.rounded_rectangle([8, 3, 23, 28], radius=3, outline=stroke_hex, width=w)
+        d.line([13, 6, 18, 6], fill=stroke_hex, width=w)
+        d.line([13, 25, 18, 25], fill=stroke_hex, width=w)
+
+    elif name == "play":
+        # Play triangle
+        d.polygon([(10, 7), (25, 16), (10, 25)], fill=stroke_hex)
+
+    elif name == "trash" or name == "trash_2":
+        # Trash can lid + body + slats
+        d.line([6, 9, 26, 9], fill=stroke_hex, width=w)
+        d.line([12, 9, 12, 6], fill=stroke_hex, width=w)
+        d.line([12, 6, 20, 6], fill=stroke_hex, width=w)
+        d.line([20, 6, 20, 9], fill=stroke_hex, width=w)
+        d.line([8, 9, 9, 26], fill=stroke_hex, width=w)
+        d.line([9, 26, 23, 26], fill=stroke_hex, width=w)
+        d.line([23, 26, 24, 9], fill=stroke_hex, width=w)
+        d.line([13, 13, 13, 22], fill=stroke_hex, width=w)
+        d.line([19, 13, 19, 22], fill=stroke_hex, width=w)
+
+    elif name == "alert" or name == "alert_circle":
+        # Alert exclamation in circle
+        d.ellipse([4, 4, 27, 27], outline=stroke_hex, width=w)
+        d.line([16, 10, 16, 18], fill=stroke_hex, width=w)
+        d.ellipse([14, 21, 17, 24], fill=stroke_hex)
+
+    elif name == "video":
+        # Video camera body + angled lens
+        d.rounded_rectangle([4, 8, 20, 24], radius=2, outline=stroke_hex, width=w)
+        d.polygon([(20, 12), (28, 8), (28, 24), (20, 20)], fill=stroke_hex)
+
     else:
         # Default dot
         d.ellipse([11, 11, 20, 20], fill=stroke_hex)
