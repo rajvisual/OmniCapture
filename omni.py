@@ -529,6 +529,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gui", action="store_true", help="Launch the modern Windows 11 GUI dashboard")
     parser.add_argument("--studio", action="store_true", help="Launch the OmniCapture Studio broadcast GUI")
     parser.add_argument("--classic", action="store_true", help="Launch the DroidCam-style Classic Client GUI")
+    parser.add_argument("--preview-test", action="store_true", help="Launch the New Pure-Canvas Preview Engine QA runner")
     parser.add_argument("--gallery", action="store_true", help="Launch Developer Component Gallery showcase")
     subparsers = parser.add_subparsers(dest="command")
 
@@ -538,6 +539,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # Command: classic
     subparsers.add_parser("classic", help="Launch the DroidCam-style Classic Client GUI")
+
+    # Command: preview-test
+    subparsers.add_parser("preview-test", help="Launch the New Pure-Canvas Preview Engine QA runner")
 
     # Command: mirror
     p_mirror = subparsers.add_parser("mirror", help="Mirror phone display with interactive PC control")
@@ -614,6 +618,12 @@ def main():
         gallery = ComponentGalleryWindow(app)
         gallery.protocol("WM_DELETE_WINDOW", lambda: (gallery.destroy(), app.destroy(), sys.exit(0)))
         app.mainloop()
+        return
+
+    # If --preview-test flag or preview-test subcommand, launch Preview Engine QA Suite
+    if getattr(args, "preview_test", False) or args.command == "preview-test":
+        from scripts.user_qa_preview import run_qa_suite
+        run_qa_suite()
         return
 
     # If --classic flag or classic subcommand, launch DroidCam-style Classic Client
