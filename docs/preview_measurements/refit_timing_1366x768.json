@@ -1,0 +1,106 @@
+{
+  "960x560_100dpi": {
+    "window_size": [
+      960,
+      560
+    ],
+    "canvas_size": [
+      944,
+      512
+    ],
+    "content_size": [
+      910,
+      512
+    ],
+    "median_e2e_ms": 24.03,
+    "max_e2e_ms": 33.74,
+    "min_e2e_ms": 22.83,
+    "std_dev_ms": 2.4,
+    "breakdown_median_ms": {
+      "geometry_math": 0.037,
+      "pil_resample": 10.26,
+      "imagetk_conversion": 3.04,
+      "canvas_blit_and_draw": 10.92
+    },
+    "budget_ms": 100.0,
+    "passed": true
+  },
+  "1100x650_100dpi": {
+    "window_size": [
+      1100,
+      650
+    ],
+    "canvas_size": [
+      1084,
+      602
+    ],
+    "content_size": [
+      1070,
+      602
+    ],
+    "median_e2e_ms": 29.88,
+    "max_e2e_ms": 34.63,
+    "min_e2e_ms": 27.74,
+    "std_dev_ms": 2.15,
+    "breakdown_median_ms": {
+      "geometry_math": 0.039,
+      "pil_resample": 11.93,
+      "imagetk_conversion": 4.2,
+      "canvas_blit_and_draw": 13.07
+    },
+    "budget_ms": 100.0,
+    "passed": true
+  },
+  "1200x680_100dpi": {
+    "window_size": [
+      1200,
+      680
+    ],
+    "canvas_size": [
+      1184,
+      632
+    ],
+    "content_size": [
+      1124,
+      632
+    ],
+    "median_e2e_ms": 30.48,
+    "max_e2e_ms": 40.4,
+    "min_e2e_ms": 29.13,
+    "std_dev_ms": 3.4,
+    "breakdown_median_ms": {
+      "geometry_math": 0.039,
+      "pil_resample": 12.49,
+      "imagetk_conversion": 4.82,
+      "canvas_blit_and_draw": 13.15
+    },
+    "budget_ms": 100.0,
+    "passed": true
+  },
+  "1366x720_100dpi": {
+    "window_size": [
+      1366,
+      720
+    ],
+    "canvas_size": [
+      1350,
+      672
+    ],
+    "content_size": [
+      1195,
+      672
+    ],
+    "median_e2e_ms": 34.64,
+    "max_e2e_ms": 42.53,
+    "min_e2e_ms": 31.43,
+    "std_dev_ms": 3.2,
+    "breakdown_median_ms": {
+      "geometry_math": 0.039,
+      "pil_resample": 13.64,
+      "imagetk_conversion": 5.12,
+      "canvas_blit_and_draw": 16.07
+    },
+    "budget_ms": 100.0,
+    "passed": true
+  }
+}

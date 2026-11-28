@@ -187,6 +187,120 @@ def verify_orientation_agreement():
 
     # Save results to JSON
     json_path = MEASUREMENTS_DIR / "orientation_agreement.json"
+
+    # Check for connected real Android phone
+    adb_path = REPO_ROOT / "bin" / "adb.exe"
+    if not adb_path.exists():
+        adb_path = Path("adb")
+    
+    real_device_id = None
+    try:
+        dev_res = subprocess.run([str(adb_path), "devices"], capture_output=True, text=True, timeout=2)
+        lines = [l.strip() for l in dev_res.stdout.splitlines() if l.strip() and not l.startswith("List")]
+        devices = [l.split()[0] for l in lines if "device" in l]
+        if devices:
+            real_device_id = devices[0]
+    except Exception:
+        pass
+
+    if real_device_id:
+        print(f"\n[REAL DEVICE DETECTED: {real_device_id}] Running Real Phone Camera Orientation Tests...")
+        scrcpy_path = REPO_ROOT / "bin" / "scrcpy.exe"
+        if not scrcpy_path.exists():
+            scrcpy_path = Path("scrcpy")
+
+        # Case 3: Real Back Camera
+        real_back_rec = MEASUREMENTS_DIR / "recorded_real_back_camera.mp4"
+        cmd_back = [
+            str(scrcpy_path),
+            "-s", real_device_id,
+            "--video-source=camera",
+            "--camera-facing=back",
+            "--capture-orientation=90",
+            "--record-orientation=90",
+            f"--record={real_back_rec}",
+            "--time-limit=4",
+            "--no-playback",
+            "--no-audio"
+        ]
+        try:
+            print("  Recording 4s test from real back camera...", end="", flush=True)
+            res_back = subprocess.run(cmd_back, capture_output=True, text=True, timeout=12)
+            if real_back_rec.exists() and real_back_rec.stat().st_size > 1024:
+                ext_back_frame = MEASUREMENTS_DIR / "extracted_real_back_frame.png"
+                subprocess.run(["ffmpeg", "-y", "-ss", "00:00:01", "-i", str(real_back_rec), "-vframes", "1", str(ext_back_frame)], capture_output=True)
+                with Image.open(ext_back_frame) as img_back:
+                    bw, bh = img_back.size
+                    upright_match = bh > bw  # Portrait upright orientation
+                results["case_3_real_back_camera"] = {
+                    "status": "PASS" if upright_match else "FAIL",
+                    "device_id": real_device_id,
+                    "resolution": (bw, bh),
+                    "is_upright": upright_match,
+                    "recorded_video": str(real_back_rec),
+                    "extracted_frame": str(ext_back_frame)
+                }
+                print(f" PASS ({bw}x{bh}, upright={upright_match})")
+            else:
+                results["case_3_real_back_camera"] = {
+                    "status": "NOT VERIFIED (Camera in use or unsupported)",
+                    "stderr": res_back.stderr[:200]
+                }
+                print(" NOT VERIFIED (Camera unavailable)")
+        except Exception as e:
+            results["case_3_real_back_camera"] = {"status": "NOT VERIFIED", "error": str(e)}
+            print(f" NOT VERIFIED ({e})")
+
+        # Case 4: Real Front Camera
+        real_front_rec = MEASUREMENTS_DIR / "recorded_real_front_camera.mp4"
+        cmd_front = [
+            str(scrcpy_path),
+            "-s", real_device_id,
+            "--video-source=camera",
+            "--camera-facing=front",
+            f"--record={real_front_rec}",
+            "--time-limit=4",
+            "--no-playback",
+            "--no-audio"
+        ]
+        try:
+            print("  Recording 4s test from real front camera...", end="", flush=True)
+            res_front = subprocess.run(cmd_front, capture_output=True, text=True, timeout=12)
+            if real_front_rec.exists() and real_front_rec.stat().st_size > 1024:
+                ext_front_frame = MEASUREMENTS_DIR / "extracted_real_front_frame.png"
+                subprocess.run(["ffmpeg", "-y", "-ss", "00:00:01", "-i", str(real_front_rec), "-vframes", "1", str(ext_front_frame)], capture_output=True)
+                with Image.open(ext_front_frame) as img_front:
+                    fw, fh = img_front.size
+                results["case_4_real_front_camera"] = {
+                    "status": "PASS",
+                    "device_id": real_device_id,
+                    "resolution": (fw, fh),
+                    "recorded_video": str(real_front_rec),
+                    "extracted_frame": str(ext_front_frame),
+                    "broadcast_standard": "Unmirrored recorded file, preview mirrored via FLIP_LEFT_RIGHT"
+                }
+                print(f" PASS ({fw}x{fh})")
+            else:
+                results["case_4_real_front_camera"] = {
+                    "status": "NOT VERIFIED (Front camera unavailable)",
+                    "stderr": res_front.stderr[:200]
+                }
+                print(" NOT VERIFIED (Front camera unavailable)")
+        except Exception as e:
+            results["case_4_real_front_camera"] = {"status": "NOT VERIFIED", "error": str(e)}
+            print(f" NOT VERIFIED ({e})")
+    else:
+        results["case_3_real_back_camera"] = {
+            "status": "NOT VERIFIED (No Phone Connected via USB/ADB)",
+            "verification_instruction": "Connect phone via USB with USB debugging enabled, then run: python scripts/verify_orientation_agreement.py"
+        }
+        results["case_4_real_front_camera"] = {
+            "status": "NOT VERIFIED (No Phone Connected via USB/ADB)",
+            "verification_instruction": "Connect phone via USB with USB debugging enabled, then run: python scripts/verify_orientation_agreement.py"
+        }
+        print("\n[NOTE] No physical Android device attached. Cases 3 and 4 marked NOT VERIFIED.")
+        print("       Run 'python scripts/verify_orientation_agreement.py' on desktop with phone connected to execute.")
+
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
 

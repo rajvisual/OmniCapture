@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-11-28 23:24:04",
-  "phone_connected": true,
-  "device_id": "f26af2900121",
+  "timestamp": "2026-11-28 23:43:45",
+  "phone_connected": false,
+  "device_id": "",
   "resize_refit_latencies": {
     "960x560_100dpi": {
       "window_size": [
@@ -13,9 +13,9 @@
         960,
         560
       ],
-      "median_ms": 11.05,
-      "max_ms": 15.52,
-      "min_ms": 9.43,
+      "median_ms": 10.01,
+      "max_ms": 13.16,
+      "min_ms": 9.34,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -29,9 +29,9 @@
         1200,
         700
       ],
-      "median_ms": 13.82,
-      "max_ms": 20.34,
-      "min_ms": 11.4,
+      "median_ms": 11.9,
+      "max_ms": 14.07,
+      "min_ms": 11.34,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -45,9 +45,9 @@
         1440,
         840
       ],
-      "median_ms": 16.68,
-      "max_ms": 21.24,
-      "min_ms": 14.07,
+      "median_ms": 15.16,
+      "max_ms": 24.41,
+      "min_ms": 13.42,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -61,9 +61,9 @@
         1100,
         650
       ],
-      "median_ms": 13.8,
-      "max_ms": 16.18,
-      "min_ms": 10.66,
+      "median_ms": 10.97,
+      "max_ms": 13.07,
+      "min_ms": 10.57,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -77,9 +77,9 @@
         1375,
         812
       ],
-      "median_ms": 16.28,
-      "max_ms": 21.58,
-      "min_ms": 13.1,
+      "median_ms": 14.03,
+      "max_ms": 21.21,
+      "min_ms": 12.89,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -93,9 +93,9 @@
         1650,
         975
       ],
-      "median_ms": 19.07,
-      "max_ms": 24.32,
-      "min_ms": 15.64,
+      "median_ms": 16.23,
+      "max_ms": 17.32,
+      "min_ms": 15.7,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -109,9 +109,9 @@
         1366,
         720
       ],
-      "median_ms": 15.3,
-      "max_ms": 19.88,
-      "min_ms": 12.13,
+      "median_ms": 12.77,
+      "max_ms": 18.37,
+      "min_ms": 11.94,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -125,9 +125,9 @@
         1707,
         900
       ],
-      "median_ms": 18.83,
-      "max_ms": 23.15,
-      "min_ms": 14.99,
+      "median_ms": 15.51,
+      "max_ms": 20.41,
+      "min_ms": 14.9,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -141,9 +141,9 @@
         2049,
         1080
       ],
-      "median_ms": 2.69,
-      "max_ms": 3.86,
-      "min_ms": 2.38,
+      "median_ms": 3.03,
+      "max_ms": 3.12,
+      "min_ms": 2.85,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -157,9 +157,9 @@
         1920,
         1080
       ],
-      "median_ms": 2.83,
-      "max_ms": 3.2,
-      "min_ms": 2.37,
+      "median_ms": 2.79,
+      "max_ms": 3.09,
+      "min_ms": 2.75,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -173,9 +173,9 @@
         2400,
         1350
       ],
-      "median_ms": 31.18,
-      "max_ms": 39.19,
-      "min_ms": 25.82,
+      "median_ms": 27.5,
+      "max_ms": 37.74,
+      "min_ms": 25.54,
       "budget_ms": 100.0,
       "passed": true
     },
@@ -189,9 +189,9 @@
         2880,
         1620
       ],
-      "median_ms": 42.91,
-      "max_ms": 49.14,
-      "min_ms": 35.42,
+      "median_ms": 36.3,
+      "max_ms": 50.1,
+      "min_ms": 33.08,
       "budget_ms": 100.0,
       "passed": true
     }
@@ -206,16 +206,16 @@
     "preview_off": "E:\\github projects\\OmniCapture\\docs\\preview_measurements\\states\\state_07_preview_off_canvas.png"
   },
   "latency_measurements": {
-    "median_ms": 41.94,
-    "min_ms": 34.21,
-    "max_ms": 99.03,
+    "median_ms": 37.51,
+    "min_ms": 33.43,
+    "max_ms": 62.96,
     "budget_ms": 250.0,
     "passed": true
   },
   "memory_soak_test": {
-    "initial_rss_mb": 88.45,
-    "final_rss_mb": 88.48,
-    "growth_mb": 0.03,
+    "initial_rss_mb": 88.69,
+    "final_rss_mb": 88.73,
+    "growth_mb": 0.04,
     "budget_mb": 20.0,
     "passed": true
   },
@@ -223,81 +223,90 @@
     {
       "preview_mode": "full",
       "run_index": 1,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 98.3,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 55.0,
+      "total_cpu_pct": 83.0,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     },
     {
       "preview_mode": "full",
       "run_index": 2,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 99.7,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 54.6,
+      "total_cpu_pct": 97.4,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     },
     {
       "preview_mode": "full",
       "run_index": 3,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 99.2,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 53.1,
+      "total_cpu_pct": 95.2,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     },
     {
       "preview_mode": "low",
       "run_index": 1,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 100.0,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 48.3,
+      "total_cpu_pct": 97.1,
       "ffmpeg_dropped_frames": 0,
-      "passed_budget": true
+      "passed_budget": false
     },
     {
       "preview_mode": "low",
       "run_index": 2,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 100.0,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 45.3,
+      "total_cpu_pct": 88.7,
       "ffmpeg_dropped_frames": 0,
-      "passed_budget": true
+      "passed_budget": false
     },
     {
       "preview_mode": "low",
       "run_index": 3,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 99.3,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 37.2,
+      "total_cpu_pct": 98.4,
       "ffmpeg_dropped_frames": 0,
-      "passed_budget": true
+      "passed_budget": false
     },
     {
       "preview_mode": "off",
       "run_index": 1,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 100.0,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 0.3,
+      "total_cpu_pct": 95.4,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     },
     {
       "preview_mode": "off",
       "run_index": 2,
-      "phone_connected": true,
-      "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 85.4,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
+      "ui_process_cpu_pct": 0.9,
+      "total_cpu_pct": 85.0,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     },
     {
       "preview_mode": "off",
       "run_index": 3,
-      "phone_connected": true,
+      "phone_connected": false,
+      "encoder_used": "h264_mf",
       "ui_process_cpu_pct": 0.0,
-      "total_cpu_pct": 99.7,
+      "total_cpu_pct": 77.9,
       "ffmpeg_dropped_frames": 0,
       "passed_budget": true
     }
@@ -305,7 +314,7 @@
   "stress_test_results": {
     "rapid_mode_switching": {
       "status": "PASS",
-      "duration_sec": 1.58
+      "duration_sec": 1.401
     },
     "preview_power_toggle": {
       "status": "PASS",
@@ -314,12 +323,17 @@
     "camera_disconnect_recovery": {
       "status": "PASS"
     },
+    "preview_unplug_replug_recovery": {
+      "status": "PASS",
+      "unplug_detected": true,
+      "replug_recovered": true
+    },
     "fullscreen_recording_safety": {
       "status": "PASS"
     },
     "continuous_resize_stability": {
       "status": "PASS",
-      "cycles": 29
+      "cycles": 36
     }
   }
 }

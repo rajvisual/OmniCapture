@@ -31,5 +31,13 @@
     "preview_mirrored": true,
     "recording_unmirrored": true,
     "standard_broadcast_convention": true
+  },
+  "case_3_real_back_camera": {
+    "status": "NOT VERIFIED (No Phone Connected via USB/ADB)",
+    "verification_instruction": "Connect phone via USB with USB debugging enabled, then run: python scripts/verify_orientation_agreement.py"
+  },
+  "case_4_real_front_camera": {
+    "status": "NOT VERIFIED (No Phone Connected via USB/ADB)",
+    "verification_instruction": "Connect phone via USB with USB debugging enabled, then run: python scripts/verify_orientation_agreement.py"
   }
 }
