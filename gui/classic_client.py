@@ -2867,13 +2867,106 @@ class ClassicClientApp(ctk.CTk):
             self._active_stream_proc = None
 
     def _launch_mirror(self):
-        """Launch embedded live screen mirror in main frame."""
-        self.start_embedded_stream(mode="mirror")
+        """Launch clean standalone scrcpy phone mirror with interactive touch and zero terminal popups."""
+        target = self.controller.get_target_device_id()
+        if not target:
+            messagebox.showwarning("Device Required", "Connect an Android phone via USB or Wi-Fi to start phone mirror.")
+            return
+
+        window_title = "OmniCapture - Live Phone Mirror"
+
+        # If already running, bring window to front
+        if hasattr(self, "_active_mirror_proc") and self._active_mirror_proc and self._active_mirror_proc.poll() is None:
+            if user32:
+                hwnd = user32.FindWindowW(None, window_title)
+                if hwnd:
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    user32.SetForegroundWindow(hwnd)
+                    return
+            try:
+                self._active_mirror_proc.terminate()
+            except Exception:
+                pass
+
+        scrcpy_path = self.controller.scrcpy.scrcpy_path
+        scrcpy_env = self.controller.scrcpy.get_scrcpy_env(self.controller.adb.adb_path)
+
+        opts = {
+            "device_id": target,
+            "stay_awake": True,
+            "max_size": 1200,
+            "max_fps": 60,
+            "window_title": window_title,
+        }
+        cmd = self.controller.scrcpy.build_command("mirror", opts)
+
+        try:
+            # CREATE_NO_WINDOW = 0x08000000 ensures ZERO console/terminal windows open
+            proc = subprocess.Popen(
+                cmd,
+                creationflags=0x08000000,
+                env=scrcpy_env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            self._active_mirror_proc = proc
+        except Exception as e:
+            messagebox.showerror("Mirror Error", f"Failed to start phone mirror: {e}")
 
     def _launch_camera_stream(self):
-        """Launch embedded live camera viewfinder in main frame."""
+        """Launch clean standalone camera viewfinder window (upright orientation, zero terminal popups)."""
+        target = self.controller.get_target_device_id()
+        if not target:
+            messagebox.showwarning("Device Required", "Connect an Android phone via USB or Wi-Fi to start camera stream.")
+            return
+
         facing = "back" if "Back" in self.control_row.camera_combo.get() else "front"
-        self.start_embedded_stream(mode="camera", facing=facing)
+        window_title = f"OmniCapture - {facing.capitalize()} Camera Viewfinder"
+
+        # If already running, bring window to front
+        if hasattr(self, "_active_cam_proc") and self._active_cam_proc and self._active_cam_proc.poll() is None:
+            if user32:
+                hwnd = user32.FindWindowW(None, window_title)
+                if hwnd:
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    user32.SetForegroundWindow(hwnd)
+                    return
+            try:
+                self._active_cam_proc.terminate()
+            except Exception:
+                pass
+
+        self.controller.adb.wake_screen(target)
+        self.controller.adb.release_camera_lock(target)
+
+        scrcpy_path = self.controller.scrcpy.scrcpy_path
+        scrcpy_env = self.controller.scrcpy.get_scrcpy_env(self.controller.adb.adb_path)
+
+        opts = {
+            "device_id": target,
+            "camera_facing": facing,
+            "camera_size": "1600x1200",
+            "camera_fps": 30,
+            "window_title": window_title,
+        }
+        if facing == "back":
+            opts["capture_orientation"] = 90
+            opts["record_orientation"] = 90
+
+        cmd = self.controller.scrcpy.build_command("camera", opts)
+
+        try:
+            # CREATE_NO_WINDOW = 0x08000000 ensures ZERO console/terminal windows open
+            proc = subprocess.Popen(
+                cmd,
+                creationflags=0x08000000,
+                env=scrcpy_env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+            self._active_cam_proc = proc
+        except Exception as e:
+            messagebox.showerror("Camera Error", f"Failed to start camera viewfinder: {e}")
 
     def _scan_devices(self):
         self.controller.refresh_device_now()
@@ -3067,6 +3160,13 @@ class ClassicClientApp(ctk.CTk):
     def _on_close(self):
         self._anim_running = False
         self.stop_embedded_stream()
+        for proc_name in ("_active_mirror_proc", "_active_cam_proc"):
+            proc = getattr(self, proc_name, None)
+            if proc:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
         if self._is_recording:
             self._stop_recording()
         self.controller.stop_device_poller()
