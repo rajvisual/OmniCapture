@@ -4,14 +4,15 @@
 
   # OmniCapture
 
-  **A high-performance Windows toolkit for Android screen mirroring, stealth camera capture, direct-to-PC recording, and cloud synchronization.**
+  **High-performance Windows Studio & CLI toolkit for Android screen mirroring, live phone virtual webcam, stealth camera capture, and synchronized local recording.**
 
-  [![Latest Release](https://img.shields.io/github/v/release/rajvisual/OmniCapture?color=00d2ff&logo=github&label=Release)](https://github.com/rajvisual/OmniCapture/releases/latest)
-  [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-00d2ff?logo=python&logoColor=white)](https://python.org)
-  [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0066ff?logo=windows&logoColor=white)](https://microsoft.com/windows)
+  [![Latest Release](https://img.shields.io/github/v/release/rajvisual/OmniCapture?color=6d5efc&logo=github&label=Desktop%20Release)](https://github.com/rajvisual/OmniCapture/releases/latest)
+  [![Desktop Stack](https://img.shields.io/badge/Desktop-Electron%2033%20%2B%20React%2018-6d5efc?logo=electron&logoColor=white)](#quick-start--version-2-desktop-app)
+  [![CLI Edition](https://img.shields.io/badge/CLI%20Edition-v1.1.0%20(classic--cli)-00d2ff?logo=python&logoColor=white)](https://github.com/rajvisual/OmniCapture/tree/classic-cli)
+  [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0066ff?logo=windows&logoColor=white)](https://microsoft.com/windows)
   [![Scrcpy Engine](https://img.shields.io/badge/scrcpy%20core-v3.3.4-00d2ff?logo=android&logoColor=white)](https://github.com/Genymobile/scrcpy)
-  [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-brightgreen)](#license)
-  [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+  [![License](https://img.shields.io/badge/license-Apache--2.0-brightgreen)](LICENSE)
+  [![Privacy Policy](https://img.shields.io/badge/Microsoft%20Store-Privacy%20%26%20MSIX%20Ready-10b981)](PRIVACY.md)
 
   <br />
 
@@ -23,395 +24,250 @@
 
 ## ⚡ Public Versions & Editions
 
-OmniCapture is maintained on GitHub in two primary versions — the original **Terminal / CLI edition (1st Version)** and the modern **Desktop Studio application (2nd Version, prepared for Microsoft Store publication)**:
+OmniCapture is maintained on GitHub in two public editions: the original **Terminal / CLI edition (Version 1)** and the modern **Desktop Studio application (Version 2, prepared for Microsoft Store release)**:
 
 | Version | Edition | Interface | Branch / Tag | Highlights | Requirements |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Version 2** *(Latest)* | **OmniCapture Desktop** (`v3.0.0`) | **Electron + React Desktop App** (`desktop/`) | [`main`](https://github.com/rajvisual/OmniCapture/tree/main) · [`v3.0.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v3.0.0) | Hardware-accelerated WebCodecs in-app H.264 preview, **Live Phone Virtual Webcam** (`OmniCapture Camera` & `OBS Virtual Camera` bridge for Chrome/Edge/Brave/Zoom), simultaneous PC + Mobile capture & MP4/MKV recording with Pause/Resume, Preview Lock/Zoom/Pan/Snapshot/Rotate, Light & Dark themes, and Microsoft Store MSIX packaging readiness. | Windows 10 / 11 64-bit<br>• Android phone (USB/Wi-Fi)<br>• FFmpeg (`winget install Gyan.FFmpeg` or in `bin/`) |
-| **Version 1** | **OmniCapture CLI** (`v1.1.0`) | **Terminal-Based CLI** | [`classic-cli`](https://github.com/rajvisual/OmniCapture/tree/classic-cli) · [`v1.1.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v1.1.0) | Original keyboard-driven terminal menu (`python omni.py`), fast headless ADB/scrcpy capture, stealth camera streaming, UHID touch emulation, and scripting automation with zero GUI overhead. | Windows 10 / 11<br>• Python 3.10+<br>• Android phone |
+| **Version 2** *(Latest)* | **OmniCapture Desktop** (`v3.0.0`) | **Electron + React + WebCodecs Desktop App** (`desktop/`) | [`main`](https://github.com/rajvisual/OmniCapture/tree/main) · [`v3.0.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v3.0.0) | Low-latency WebCodecs H.264 preview canvas, **Live Phone Virtual Webcam** (`OmniCapture Camera` + `OBS Virtual Camera` bridge across Chrome/Edge/Brave/Zoom/Meet), dual PC + Mobile capture & pauseable MP4/MKV recording, Preview Lock/Zoom/Pan/Grid/Mirror/Rotate/Snapshot, Light & Dark Fluent themes, and Microsoft Store APPX/MSIX packaging. | Windows 10 / 11 (64-bit)<br>• Android phone (USB or Wi-Fi ADB)<br>• FFmpeg (`winget install Gyan.FFmpeg` or in `bin/`) |
+| **Version 1** | **OmniCapture CLI** (`v1.1.0`) | **Terminal-Based CLI** | [`classic-cli`](https://github.com/rajvisual/OmniCapture/tree/classic-cli) · [`v1.1.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v1.1.0) | Keyboard-driven interactive terminal console (`python omni.py`), fast headless ADB/scrcpy launch, stealth camera capture, kernel UHID touch/keyboard input, and direct-to-PC dual recording with zero GUI overhead. | Windows 10 / 11<br>• Python 3.10+<br>• Android phone (USB or Wi-Fi ADB) |
 
 > [!NOTE]
-> **Microsoft Store Publishing**: OmniCapture Desktop (`desktop/`) includes `electron-builder` APPX/MSIX configuration (`npm run dist:store`), AppContainer-safe virtual camera staging, a Store submission checklist in [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md), and a public [Privacy Policy](PRIVACY.md).
-
-### Quick Start (Version 2 — Desktop App)
-
-```powershell
-cd desktop
-npm install
-npm run dev       # Development mode (Vite + Electron)
-npm run dist      # Build Windows NSIS installer (desktop/release/)
-npm run dist:store # Build Microsoft Store APPX/MSIX package
-```
-
-### Quick Start (Version 1 — Terminal / CLI)
-
-```powershell
-git checkout classic-cli   # or run python omni.py directly
-pip install -r requirements.txt
-python omni.py
-```
-
-> [!NOTE]
-> **FFmpeg Requirement**:
-> PC screen recording and Virtual Webcam encoding use FFmpeg in `PATH` or `bin/`. Install FFmpeg in one command via PowerShell:
-> ```powershell
-> winget install Gyan.FFmpeg
-> ```
+> **Microsoft Store Publishing**: Version 2 (`desktop/`) includes `electron-builder` APPX/MSIX configuration (`npm run dist:store`), AppContainer-safe virtual camera permissions, in-app `Check for updates` and `Privacy policy` entry points, a Store checklist in [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md), and a public [Privacy Policy](PRIVACY.md).
 
 ---
 
-## 📸 Studio Visual Showcase
+## 📸 Visual Showcase — Version 2: OmniCapture Desktop (`v3.0.0`)
 
-> [!TIP]
-> **Live Desktop Screenshot Placement**:
-> Screen captures below are captured directly from real Windows 11 desktop sessions to prevent offscreen PrintWindow artifacts. To generate your own fresh captures from your local monitor:
-> ```powershell
-> python scripts/user_qa_screenshots.py
-> ```
-> *Captured images will be saved directly to `docs/qa_shots/`.*
+Real captures from the live Electron + React Desktop Studio (`desktop/`):
 
-| Dark Liquid Glass Theme (Default) | Light Minimal Theme (Solid Fluent Light) |
+| Phone Camera & Virtual Webcam (Dark) | Phone Screen + Camera Dual Overlay (Light) |
 | :---: | :---: |
-| ![Studio Dark](assets/screenshots/studio_dark_liquid_glass.png) | ![Studio Light](assets/screenshots/studio_light_minimal.png) |
+| <img src="assets/screenshots/desktop-capture-dark.png" width="480" alt="OmniCapture Desktop v3.0.0 Live Phone Camera and Virtual Webcam in Dark Theme" /> | <img src="assets/screenshots/desktop-dual-light.png" width="480" alt="OmniCapture Desktop v3.0.0 Phone Screen and Camera Dual Overlay in Light Theme" /> |
+| **Live Phone Camera Studio** — Hardware H.264 canvas preview, Fit/Grid/Mirror/Lock/Snapshot/Rotate controls, Pan & Zoom, and active **OmniCapture & OBS Virtual Webcam** output. | **Dual Phone + Camera Mode (Light)** — Live Android display mirroring paired with picture-in-picture phone camera overlay, Remote Control toggle, and layout switcher. |
+
+| PC Screen + Mobile Camera Composite | Recording Library & Local Storage |
+| :---: | :---: |
+| <img src="assets/screenshots/desktop-pc-composite.png" width="480" alt="OmniCapture Desktop v3.0.0 PC Screen and Mobile Camera Composite" /> | <img src="assets/screenshots/desktop-library.png" width="480" alt="OmniCapture Desktop v3.0.0 Recording Library View" /> |
+| **PC Screen + Mobile Camera** — Record desktop tutorials with your Android phone acting as the live presenter overlay in Corner or Split layouts. | **Recording Library** — Searchable List & Grid browser grouped by capture source (`All recordings`, `PC screen`, `Mobile camera`) with quick folder access and details pane. |
+
+| Settings — General, Updates & Privacy | Settings — Hardware Diagnostics & Engine Log |
+| :---: | :---: |
+| <img src="assets/screenshots/desktop-settings-general.png" width="480" alt="OmniCapture Desktop v3.0.0 Settings General View" /> | <img src="assets/screenshots/desktop-settings-diagnostics.png" width="480" alt="OmniCapture Desktop v3.0.0 Settings Diagnostics View" /> |
+| **General Settings** — Dark/Light theme switcher, local storage folder selector, **Check for updates** (`v3.0.0`), and offline-first **Privacy policy** access. | **Diagnostics & Activity Log** — Live ADB version check, GPU FFmpeg encoder (`MediaFoundation`), Camera2 sensor probing, and real-time in-app engine trace. |
 
 ---
 
-## ⌨️ Studio Keyboard Shortcuts & Hotkeys
+## 🖥️ Visual Showcase — Version 1: OmniCapture Terminal / CLI (`classic-cli`)
 
-All hotkeys are scoped cleanly to prevent recording interruptions:
+Preserved visual gallery from the original terminal-first CLI release (`classic-cli` / `v1.1.0`):
 
-| Shortcut | Scope | Action Performed |
-| :--- | :--- | :--- |
-| **`Ctrl + Alt + D`** | **Global** (System-wide) | Start / Stop Dual Recording (PC Screen + Mobile Camera) |
-| **`Ctrl + Alt + M`** | **Global** (System-wide) | Launch Android Display Mirror with interactive touch control |
-| **`Ctrl + Alt + C`** | **Global** (System-wide) | Launch Camera Viewfinder (Powers off mobile screen for stealth) |
-| **`Ctrl + Alt + R`** | **Global** (System-wide) | Open Recordings folder in Windows Explorer |
-| **`Ctrl + P` / `Ctrl + K`** | In-App | Open Studio Command Palette for fuzzy action navigation |
-| **`1` / `2` / `3` / `4`** | In-App | Switch Active Scene (`Dual`, `Mirror`, `Camera`, `Screen`) *(unfocused)* |
-| **`F5`** | In-App | Refresh connected Android devices & query battery telemetry |
-| **`Ctrl + Shift + L`** | In-App | Release camera sensor hardware lock held by phone background apps |
-| **`Ctrl + ,`** | In-App | Open Studio Preferences Dialog |
-| **`Alt + F / C / T / V / S / H`** | In-App | Windows Standard Menu Mnemonics (`File`, `Capture`, `Tools`, `View`, `Settings`, `Help`) |
-| **`Ctrl + W`** | In-App | Minimize application to Windows System Tray |
-| **`Ctrl + Q`** | In-App | Exit Application *(Prompts confirmation if recording is active)* |
-| **`Escape`** | In-App | Dismiss active menu, palette, or dialog **(NEVER stops recording)** |
+| Interactive Terminal Dashboard | Hardware & Camera2 Diagnostics |
+| :---: | :---: |
+| <img src="assets/screenshots/01-terminal-dashboard.png" width="460" alt="OmniCapture CLI Terminal Dashboard" /> | <img src="assets/screenshots/02-device-diagnostics.png" width="460" alt="OmniCapture CLI Camera2 Diagnostics" /> |
 
----
-
-## Overview
-
-**OmniCapture** is an open-source, portable Windows desktop suite that transforms any modern Android device into a low-latency secondary display, remote camera viewfinder, or live capture source without installing mobile companion apps or granting root access.
-
-Built on top of a bundled, zero-configuration `scrcpy` and Android Debug Bridge (`adb`) runtime, OmniCapture optimizes video pipelines for ultra-low latency (<25ms) at 60 FPS. It features a direct-to-NVMe recording pipeline that bypasses mobile storage constraints, stealth camera streaming that powers down the phone's physical display during operation, Linux kernel UHID hardware mouse emulation, simultaneous PC + mobile dual recording, and hybrid Google Drive synchronization.
-
----
-
-## Visual Showcase
+| Screen Mirroring Engine | Stealth Phone Camera Mode |
+| :---: | :---: |
+| <img src="assets/screenshots/03-screen-mirroring.png" width="460" alt="OmniCapture CLI Screen Mirroring" /> | <img src="assets/screenshots/04-stealth-camera.png" width="460" alt="OmniCapture CLI Stealth Camera" /> |
 
 <div align="center">
-
-### OmniCapture Studio v2.0.0 (Windows 11 Broadcast Workstation)
-| Dark Liquid Glass Theme (Mica & Specular Alpha) | Light Minimal Theme (Solid Fluent Light) |
-| :---: | :---: |
-| <img src="assets/screenshots/studio_dark_liquid_glass.png" width="480" alt="Dark Liquid Glass Studio" /> | <img src="assets/screenshots/studio_light_minimal.png" width="480" alt="Light Minimal Studio" /> |
-
-| Synchronized Active Recording HUD | Command Palette (Ctrl+P Fuzzy Search) |
-| :---: | :---: |
-| <img src="assets/screenshots/studio_recording_active.png" width="480" alt="Studio Recording Active" /> | <img src="assets/screenshots/studio_command_palette.png" width="480" alt="Studio Command Palette" /> |
-
-### Interactive Terminal Dashboard & Diagnostics (Classic Edition)
-| Terminal Interactive Dashboard | Camera2 API Hardware Diagnostics |
-| :---: | :---: |
-| <img src="assets/screenshots/01-terminal-dashboard.png" width="460" alt="Terminal Dashboard" /> | <img src="assets/screenshots/02-device-diagnostics.png" width="460" alt="Device Diagnostics" /> |
-
-### Live Capture & Direct-to-PC Recording
-| 60 FPS Low-Latency Display Mirroring | Stealth Camera Remote Viewfinder |
-| :---: | :---: |
-| <img src="assets/screenshots/03-screen-mirroring.png" width="460" alt="Screen Mirroring" /> | <img src="assets/screenshots/04-stealth-camera.png" width="460" alt="Stealth Camera" /> |
-
-| Direct-to-PC Recording & Cloud Sync HUD |
-| :---: |
-| <img src="assets/screenshots/05-recording-hud.png" width="600" alt="Recording HUD" /> |
-
+  <img src="assets/screenshots/05-recording-hud.png" width="600" alt="OmniCapture CLI Direct Recording HUD" />
 </div>
 
 ---
 
-## Key Features
+## ✨ Key Features
 
-### 1. Modern Windows 11 Dark Mode Desktop Dashboard (GUI)
-- **Fluent Dark Aesthetics**: Built with `customtkinter` featuring dynamic telemetry cards, live device connectivity badges, and instant 1-click capture.
-- **Creator Hero Mode (Dual Simultaneous Recording)**: 1-click synchronized PC screen and mobile camera recording with live elapsed timer, real-time file size monitors, and instant stop/finalize.
-- **System Tray Integration**: Minimize to Windows System Tray on close to keep OmniCapture ready in the background with zero desktop clutter.
-- **Global Windows Hotkeys**: Trigger actions from anywhere in Windows even when OmniCapture is minimized:
-  - `Ctrl + Alt + D`: Quick Dual Simultaneous Recording start / stop.
-  - `Ctrl + Alt + M`: Quick Display Mirror & PC Touch Controller.
-  - `Ctrl + Alt + C`: Quick Stealth Camera Viewfinder.
-  - `Ctrl + Alt + R`: Open Recordings Folder in Windows Explorer.
-- **Recordings Gallery**: Integrated media manager with 1-click video playback in your default media player, folder explorer, and Google Drive upload.
-- **Zero-Install Standalone `.exe`**: Portable distribution available in `dist/OmniCapture/OmniCapture.exe` bundling the Python runtime, dependencies, and binaries.
+### Version 2 — OmniCapture Desktop (`desktop/`, `v3.0.0`)
 
-### 2. Ultra Low-Latency Screen Mirroring (60 FPS)
-- **H.264 / H.265 Hardware Pipeline**: Streams your Android display to your Windows PC with glass-to-glass latency under 25ms.
-- **Adaptive Resolution Profiling**: Defaulted to `1200` max dimension and `8 Mbps` bitrate to prevent MediaCodec buffer exhaustion on mid-range and budget SoCs (e.g., Qualcomm Snapdragon 662/680).
-- **Full PC Keyboard & Mouse Passthrough**: Type using your physical keyboard, drag and drop files, and synchronize your PC clipboard bidirectionally.
+- **Low-Latency WebCodecs Preview Stage**: Decodes raw H.264 Annex-B TCP streams (`scrcpy-server` v3.3.4) directly in the renderer via hardware-accelerated `VideoDecoder` (`H264StreamCanvas.tsx`) with adaptive jitter control.
+- **Stage Ergonomics & Precision Controls**:
+  - **Toolbar Controls**: `Fit`, `Grid` (Rule of Thirds overlay), `Mirror`, `Lock` (freezes zoom/pan gestures while capture continues), `Snapshot` (instant PNG frame export), `Rotate` (`0° / 90° / 180° / 270°` in Camera only mode), `Reconnect stream`, and `Fullscreen`.
+  - **Framing Controls**: Interactive `Zoom` controls (`-` / `%` / `+`) and directional `Pan` arrows to reframe portrait/landscape feeds without stopping the stream.
+- **System-Wide Live Phone Virtual Webcam**:
+  - Single **Live phone camera** toggle feeds both DirectShow **OmniCapture Camera** (`omni-vcam64.dll` / `omni-vcam32.dll`) and the **OBS Virtual Camera** shared-memory bridge (`omni-vcam-feeder.exe`).
+  - Automatic mode negotiation across **Google Chrome, Microsoft Edge, Brave, Zoom, Google Meet, and OBS Studio** (`1280×720`, `640×480`, `640×360`, and `1920×1080` NV12/YUY2).
+  - Real-time rotation & mirror sync from the preview stage to the virtual webcam output.
+- **5 Capture Workflows + Pause/Resume Recording**:
+  - **Phone**: `Phone screen + camera` (Corner PiP, Split side-by-side, Camera, or Screen view), `Phone screen only`, `Camera only` (Front or Back sensor with resolution & FPS selector).
+  - **PC**: `PC screen`, `PC screen + mobile camera` composite.
+  - **Local MP4 / MKV Recording**: GPU-accelerated FFmpeg (`MediaFoundation` / hardware MFT / `libx264` fallback) with **Pause / Resume** state control (`Ctrl + R`), live audio level metering, PC microphone + phone audio routing, and zero cloud uploads.
+- **Remote Control & Device Management**:
+  - On-demand **Remote Control** panel sending Android `Back`, `Home`, `Screen Off` (continues background camera/recording cleanly), and `Wake` events over ADB.
+  - Built-in **Wireless ADB** switcher (`USB → Wi-Fi` / IP connect), `Release camera` lock recovery, and **Diagnostics & activity log** (`ADB`, GPU encoder probe, Camera2 sensor & FPS enumeration).
+- **Store & Compliance Polish**:
+  - In-app **Check for updates** and **Privacy policy** access in the `Menu` dropdown, **Settings → General**, and **About OmniCapture** modal.
 
-### 3. Stealth Background Camera Streaming
-- **Zero Mobile UI**: Access the phone's camera sensors directly via Android's low-level Camera2 API without launching the phone's Camera application.
-- **Screen-Off Operation**: Automatically puts the phone screen to sleep using stealth keyevent signals (`KEYCODE_SLEEP`), slashing battery consumption and heat generation by over 60%.
-- **Multi-Sensor Selection**: Easily switch between Wide Back (`--camera-id=0`), Ultra-Wide, Front Selfie (`--camera-id=1`), or Macro lenses.
+### Version 1 — OmniCapture CLI (`classic-cli`, `v1.1.0`)
 
-### 4. Unlimited Direct-to-PC Recording
-- **Bypass Mobile Storage**: Streams are demuxed and written in real time directly to your PC's NVMe or SSD storage (`recordings/`).
-- **Standard Video Containers**: Save files as standard `.mp4` or robust `.mkv` files with custom frame rates (30/60 FPS).
-- **Headless Recording**: Support for `--no-playback` background capture without opening an active preview window on your desktop.
-
-### 5. Dual Simultaneous Recording (PC Screen + Mobile Camera -> 2 Separate Files)
-- **Concurrent Dual Capture**: Records your full Windows desktop display and mobile camera feed at the exact same time into **two separate, dedicated video files** (`REC_PC_SCREEN_*.mp4` and `REC_MOBILE_CAMERA_*.mp4`).
-- **Creator & Gaming Ready**: Ideal for video tutorials, streaming, and content creation where having isolated tracks allows flexible editing, repositioning, and reframing without fixed PiP overlay destruction.
-- **Synchronized Session Control**: Press `Enter` or `Ctrl+C` in the terminal (or click Stop in GUI) to cleanly finalize and stop both streams simultaneously.
-- **Stealth Mobile Display**: Phone display remains turned off during recording to conserve battery and eliminate heat.
-
-### 6. Linux Kernel UHID Input Mode (Xiaomi / POCO Fix)
-- **Bypass OEM Security Locks**: Xiaomi MIUI and HyperOS devices block standard ADB touch injection (`java.lang.SecurityException: Injecting to another application requires INJECT_EVENTS permission`).
-- **Hardware Simulation**: The `--uhid` flag registers a virtual USB HID mouse and keyboard directly at the Linux kernel level (`/dev/uhid`), providing immediate, stutter-free mouse control without enabling obscure developer account settings.
-
-### 7. Hybrid Google Drive Cloud Synchronization
-- **Option A (Zero Overhead)**: Automatically copies completed recordings to your local Google Drive for Desktop virtual drive (`G:\My Drive\OmniCapture`).
-- **Option B (REST API v3)**: Standalone OAuth 2.0 chunked resumable upload engine that uploads large video files in the background without needing Google Drive desktop software installed.
-
-### 8. One-Click Wireless Mode (Wi-Fi ADB)
-- Automatically queries your device's active local IP address via `ip route`, initializes port `5555` TCP/IP listening, and switches to wireless streaming so you can unplug your USB cable.
+- Interactive numbered terminal dashboard (`omni.py`) plus direct subcommands (`mirror`, `camera`, `record`, `dual-record`, `info`, `wireless`).
+- Linux kernel **UHID** touch & keyboard emulation (`--uhid`) bypassing Xiaomi/POCO MIUI/HyperOS injected-input restrictions without root.
+- Lightweight headless automation for dual recording (`REC_PC_SCREEN_*.mp4` and `REC_MOBILE_CAMERA_*.mp4`).
 
 ---
 
-## Keyboard Hotkey Quick Reference
+## 🎥 Live Phone Virtual Webcam Setup
 
-OmniCapture configures **Left Alt (`lalt`)** as the primary shortcut modifier:
+Use your Android phone's back or front camera as a live webcam inside **Chrome, Edge, Brave, Zoom, Google Meet, Microsoft Teams, Discord, or OBS Studio**:
 
-| Shortcut | Action | Description |
-| :--- | :--- | :--- |
-| `Left Alt + F` | **Fullscreen** | Toggle fullscreen mirror display |
-| `Left Alt + P` | **Screen Power** | Toggle physical phone screen on / off |
-| `Left Alt + O` | **Mirror Screen Off** | Keep mirror stream alive while turning mobile display off |
-| `Left Alt + R` | **Pause / Resume** | Pause or resume active recording stream |
-| `Left Alt + H` | **Home Button** | Simulate Android Home navigation |
-| `Left Alt + B` | **Back Button** | Simulate Android Back navigation |
-| `Left Alt + S` | **App Switcher** | Open Android recent apps overview |
-| `Left Alt + N` | **Notification Shade** | Pull down Android notification panel |
-| `Left Alt + Up / Down` | **Volume Control** | Adjust device media volume up or down |
-| `Left Alt + C` | **Copy Clipboard** | Pull mobile device clipboard to PC |
-| `Left Alt + V` | **Paste Clipboard** | Push PC clipboard text to mobile device |
+1. **Connect your Android phone** via USB (with **USB debugging** enabled) or Wireless ADB.
+2. Open **OmniCapture Desktop** and toggle **Live phone camera** to **On** in the Capture sidebar.
+3. **One-time browser/Zoom setup**: Go to **Settings → Devices** and click **Enable in Zoom** (`Register Virtual Webcam`) if **OmniCapture Camera** is not yet registered in Windows HKLM (`CLSID`).
+   - This runs `regsvr32` for `omni-vcam64.dll` / `omni-vcam32.dll` and grants AppContainer (`S-1-15-2-1`) read permissions so Chromium browsers (`Chrome`, `Edge`, `Brave`) and Microsoft Store / UWP apps can stream the camera safely.
+4. Open your video call or browser test page and select **OmniCapture Camera** (or **OBS Virtual Camera** when OBS is installed).
 
 ---
 
-## Installation & Setup
+## 🚀 Installation & Quick Start
 
-### 1. Prerequisites
-- **Windows 10 or Windows 11 (64-bit)**
-- **Python 3.10+**: Download from [python.org](https://www.python.org/downloads/). (Make sure to check *"Add python.exe to PATH"* during setup).
-- **Android Device**: Android 5.0+ (Android 12+ recommended for Camera2 API and microphone capture).
+### Prerequisites
 
-> [!NOTE]
-> OmniCapture ships with pre-bundled, tested versions of `scrcpy` and `adb` in `bin/`. You **do not** need to download or install FFmpeg, scrcpy, or Android Platform Tools separately.
+- **OS**: Windows 10 (build 19041+) or Windows 11 (64-bit).
+- **Android Device**: Android 11+ (Camera2 video streaming recommended) with **Developer Options → USB debugging** enabled.
+- **FFmpeg** (required for PC screen capture and Virtual Webcam encoding):
+  ```powershell
+  winget install Gyan.FFmpeg
+  ```
+  *(Or place `ffmpeg.exe` / `ffprobe.exe` inside `bin/` or ensure FFmpeg is available in system `PATH`.)*
 
-### 2. Enable Android USB Debugging
-1. Open your phone's **Settings** > **About Phone**.
-2. Tap **Build Number** 7 times until you see *"You are now a developer!"*.
-3. Go back to **Settings** > **System / Additional Settings** > **Developer Options**.
-4. Enable **USB Debugging**.
-5. Connect your phone to your PC via a USB data cable and tap **Allow** on the prompt on your phone screen.
-6. *(Xiaomi / POCO Users)*: Either enable **USB debugging (Security settings)** or simply use OmniCapture's `--uhid` flag.
-
-### 3. Clone and Run
-Open PowerShell and run:
+### Quick Start — Version 2: Desktop App
 
 ```powershell
-# Clone the repository
 git clone https://github.com/rajvisual/OmniCapture.git
+cd OmniCapture\desktop
+npm install
+
+# Run in development mode (Vite renderer + Electron main)
+npm run dev
+
+# Build production TypeScript + Vite bundle and run automated smoke tests
+npm run test
+
+# Build Windows NSIS installer (outputs to desktop/release/)
+npm run dist
+
+# Build Microsoft Store APPX/MSIX package
+npm run dist:store
+```
+
+### Quick Start — Version 1: Terminal / CLI (`classic-cli`)
+
+```powershell
+git clone -b classic-cli https://github.com/rajvisual/OmniCapture.git
 cd OmniCapture
-
-# (Optional) Install dependencies for GUI and cloud features
 pip install -r requirements.txt
-
-# Launch Windows 11 GUI Dashboard
-.\omni-gui.bat
-# Or launch interactive terminal menu:
-.\omni.bat
-```
-
----
-
-## Global System Shortcuts & Hotkeys
-
-OmniCapture supports system-wide global shortcuts that work even when the app is minimized to the Windows System Tray:
-
-| Shortcut | Action | Description |
-| :--- | :--- | :--- |
-| `Ctrl + Alt + D` | **Quick Dual Recording** | Start or stop concurrent PC screen + mobile camera recording |
-| `Ctrl + Alt + M` | **Display Mirror** | Instantly launch 60 FPS display mirror & controller |
-| `Ctrl + Alt + C` | **Stealth Camera** | Launch background camera viewfinder with screen off |
-| `Ctrl + Alt + R` | **Recordings Folder** | Open the `recordings/` folder in Windows File Explorer |
-
-While a streaming or mirror window is focused, **Left Alt (`lalt`)** controls the live feed:
-
-| Shortcut | Action | Description |
-| :--- | :--- | :--- |
-| `Left Alt + F` | **Fullscreen** | Toggle fullscreen mirror display |
-| `Left Alt + P` | **Screen Power** | Toggle physical phone screen on / off |
-| `Left Alt + O` | **Mirror Screen Off** | Keep mirror stream alive while turning mobile display off |
-| `Left Alt + R` | **Pause / Resume** | Pause or resume active recording stream |
-| `Left Alt + H` | **Home Button** | Simulate Android Home navigation |
-| `Left Alt + B` | **Back Button** | Simulate Android Back navigation |
-| `Left Alt + S` | **App Switcher** | Open Android recent apps overview |
-| `Left Alt + N` | **Notification Shade** | Pull down Android notification panel |
-| `Left Alt + Up / Down` | **Volume Control** | Adjust device media volume up or down |
-| `Left Alt + C` | **Copy Clipboard** | Pull mobile device clipboard to PC |
-| `Left Alt + V` | **Paste Clipboard** | Push PC clipboard text to mobile device |
-
----
-
-## Standalone Zero-Install Portable Executable
-
-OmniCapture can be built into a standalone, portable Windows application (`dist/OmniCapture/OmniCapture.exe`) requiring zero Python installation on target machines:
-
-```powershell
-python scripts/build_standalone.py
-```
-
-The resulting distribution folder in `dist/OmniCapture/` is 100% self-contained and can be copied to any USB drive or Windows PC.
-
----
-
-## Command-Line Usage
-
-OmniCapture can be run via GUI, interactive terminal menu, or scriptable CLI arguments:
-
-```powershell
-# Launch Modern Windows 11 GUI Dashboard
-python omni.py gui
-# Or use the --gui flag
-python omni.py --gui
-
-# Launch Interactive Terminal Menu
 python omni.py
-# 1. Interactive Terminal Dashboard
-python omni.py
-
-# 2. Display Mirroring with UHID Mouse Control
-python omni.py mirror --uhid
-
-# 3. Mirror with Mobile Screen Powered Off (Maximum Stealth)
-python omni.py mirror --screen-off
-
-# 4. Stream Back Camera in 1080p @ 30 FPS
-python omni.py camera --facing back --size 1920x1080 --fps 30
-
-# 5. Stream Front Camera
-python omni.py camera --facing front
-
-# 6. Record Phone Screen Directly to PC (.mp4)
-python omni.py record screen --format mp4
-
-# 7. Record Camera Directly to PC with Auto Cloud Upload
-python omni.py record camera --facing back --upload
-
-# 8. Dual Simultaneous Record: PC Screen + Mobile Camera (2 Separate Files)
-python omni.py dual-record --facing back --pc-fps 30 --camera-fps 30
-
-# 9. Dual Record with Auto Google Drive Upload
-python omni.py dual-record --upload
-
-# 10. Run Hardware Diagnostics & Sensor Inspection
-python omni.py info
-
-# 11. Switch to Wireless Wi-Fi ADB Mode
-python omni.py wireless
 ```
 
 ---
 
-## Configuration (`config.json`)
+## ⌨️ Keyboard Shortcuts
 
-OmniCapture loads configuration from `config.json` (template provided in `config.example.json`):
+### OmniCapture Desktop (`v3.0.0`)
 
-```json
-{
-  "scrcpy_dir": "bin",
-  "recordings_dir": "recordings",
-  "default_record_format": "mp4",
-  "default_camera_facing": "back",
-  "default_camera_fps": 30,
-  "default_camera_size": "1920x1080",
-  "max_size": 1200,
-  "video_bit_rate": "8M",
-  "max_fps": 60,
-  "screen_off_during_capture": true,
-  "stay_awake": false,
-  "audio_source": "mic",
-  "google_drive": {
-    "enabled": false,
-    "method": "desktop",
-    "desktop_sync_path": "G:\\My Drive\\OmniCapture"
-  }
-}
+| Shortcut | Action | Context |
+| :--- | :--- | :--- |
+| **`Ctrl + R`** | Start or stop recording | Global / Capture Studio |
+| **`Ctrl + B`** | Show or hide navigation sidebar | Global Studio |
+| **`Alt + F`** | Toggle preview stage fullscreen | Capture Studio |
+| **`Alt + H`** | Send Android `Home` | Phone connected |
+| **`Alt + B`** | Send Android `Back` | Phone connected |
+| **`Alt + S`** | Open Android `Recents` | Phone connected |
+| **`Alt + O`** | Turn phone screen off *(keeps capture/camera alive)* | Phone connected |
+| **`Alt + Shift + O`** | Wake phone screen | Phone connected |
+| **`Alt + F4`** | Exit OmniCapture | Global |
+| **`Alt + Z`** / **`Alt + Shift + Z`** / **`Alt + R`** | Pause / Resume / Rotate device display | Live `scrcpy` window / Shortcuts reference |
+
+*(For Version 1 CLI hotkeys such as `Enter` synchronized dual-stop and `--uhid` controls, see the [`classic-cli`](https://github.com/rajvisual/OmniCapture/tree/classic-cli) branch or [docs/features.md](docs/features.md).)*
+
+---
+
+## 🏪 Microsoft Store & Privacy
+
+OmniCapture Desktop (`desktop/`) is configured for Microsoft Store (**MSIX / APPX**) distribution alongside standalone Windows NSIS builds:
+
+- **Offline-First Architecture**: 100% of video, camera, microphone, and snapshot data is processed and saved locally (`Videos\OmniCapture` by default). OmniCapture collects zero analytics, ads, or cloud telemetry.
+- **Privacy Policy**: Published at [PRIVACY.md](PRIVACY.md) and accessible from **Menu → Privacy policy**, **Settings → General → Privacy & permissions**, and **About OmniCapture**.
+- **Check for Updates**: Accessible from **Menu → Check for updates** and **Settings → General → Updates & version**.
+- **Submission Checklist**: Step-by-step Store identity, Publisher CN, capability declarations (`webcam`, `microphone`, `runFullTrust`), and CI release instructions live in [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md).
+
+---
+
+## 📁 Repository Structure
+
+```text
+OmniCapture/
+├── desktop/                       # Version 2 — Electron + React + TypeScript Desktop App (v3.0.0)
+│   ├── electron/
+│   │   ├── main.ts                # IPC handlers, window chrome, update/privacy actions, virtual cam staging
+│   │   ├── preload.ts             # Context-isolated window.omniApi bridge
+│   │   └── services/              # adbService, scrcpyStreamService, ffmpegService, virtualCamService,
+│   │                              # recordingsService, configService, binaries, processManager
+│   ├── src/
+│   │   ├── views/                 # CaptureStudioView, LibraryStudioView, SettingsStudioView
+│   │   ├── components/            # H264StreamCanvas, StudioTitleBar, NavigationRail, MicMeter, RecordingTimer
+│   │   └── App.tsx                # Navigation shell, Wi-Fi / Connection Guide / About modals
+│   ├── scripts/
+│   │   ├── omni-vcam/             # DirectShow virtual camera DLLs + FFmpeg feeder source & build scripts
+│   │   ├── omni-launcher.cs       # Native Windows launcher helper
+│   │   └── after-pack.js          # Stages scrcpy/ADB/vcam binaries & AppContainer assets into builds
+│   ├── tests/verify.mjs           # Automated desktop build & service verification tests
+│   └── package.json               # Scripts (dev, build, test, dist, dist:store) & APPX/NSIS config
+├── bin/                           # Bundled runtime binaries (adb.exe, scrcpy.exe, scrcpy-server, vcam DLLs/feeder)
+├── assets/
+│   ├── logo/                      # Brand SVG & PNG logo marks
+│   ├── banners/                   # Social preview banner
+│   └── screenshots/               # Desktop v3.0.0 & CLI v1.1.0 screenshot gallery
+├── core/                          # Version 1 / Legacy Python engine modules (adb, scrcpy, dual recorder)
+├── gui/                           # Legacy Python studio UI & tray service
+├── docs/                          # Store guide (MICROSOFT_STORE.md), version catalog, specs & troubleshooting
+├── .github/workflows/             # CI/CD workflows (release.yml builds Desktop v3+ & Legacy Python v1/v2)
+├── omni.py                        # Version 1 CLI entrypoint (full CLI preserved on `classic-cli` branch)
+├── PRIVACY.md                     # Public Microsoft Store & user privacy policy
+├── THIRD_PARTY_NOTICES.md         # Attributions for scrcpy, ADB, Electron, React, Lucide & FFmpeg
+└── LICENSE                        # Apache License 2.0
 ```
 
 ---
 
-## Troubleshooting
+## 🛠️ Troubleshooting
 
-### Device Not Detected
-- Verify your USB cable supports **data transfer** (some cables are charge-only).
-- Re-plug the USB cable and verify that `Allow USB Debugging` appears on the phone screen.
-- Run `python omni.py info` to inspect low-level ADB detection.
+### Phone Not Detected
+- Ensure **USB debugging** is enabled under Android **Developer Options** and confirm your USB cable supports **data transfer** (not charge-only).
+- Accept the **`Allow USB debugging`** RSA prompt on your phone screen, then click **Scan** in **Settings → Devices**.
 
-### Touch / Click Not Responding (Xiaomi / POCO / Redmi)
-- MIUI and HyperOS block touch event injection by default.
-- Pass `--uhid` or select **Option 1 (UHID Mode)** in the interactive menu to bypass the restriction at the kernel level.
+### Virtual Webcam (`OmniCapture Camera`) Missing in Chrome, Edge, Brave, or Zoom
+- Confirm **Live phone camera** is toggled **On**.
+- Open **Settings → Devices** and click **Enable in Zoom** (accept the Windows UAC elevation prompt once) to register `omni-vcam64.dll` / `omni-vcam32.dll` and apply AppContainer permissions.
+- Restart Chrome/Zoom once after registration so the browser refreshes its DirectShow device list.
 
-### Video Lag or Frame Drops
-- Lower the max resolution dimension by setting `"max_size": 1024` or `"video_bit_rate": "6M"` in `config.json`.
-- Avoid USB 2.0 hubs; connect directly to a rear motherboard USB 3.0 port.
+### Phone Camera Held Open / Sensor Busy
+- If another phone camera app holds the Android Camera2 sensor open, click **Release camera** in **Settings → Devices** or stop background camera apps on the phone, then click **Reconnect stream**.
 
-### Camera Sensor Busy / Hardware Lock
-- If another app on your phone (e.g. Google Camera) holds the Camera2 hardware sensor lock, press **`Ctrl + Shift + L`** in OmniCapture or click **`Release Lock`** on the State Banner. OmniCapture will automatically invoke `am force-stop` on background clients.
+### Touch Injection or Screen Off Restrictions on Xiaomi / POCO / Redmi
+- Enable **USB debugging (Security settings)** in MIUI/HyperOS Developer Options for remote hardware key/touch injection.
+- In Version 1 CLI (`classic-cli`), pass `--uhid` (`python omni.py mirror --uhid`) to emulate kernel HID input.
 
-For detailed debugging steps, see [docs/troubleshooting.md](docs/troubleshooting.md).
-
----
-
-## ⚠️ Known Limitations
-
-1. **Screen Reader (Windows UI Automation) Boundary**:
-   - Tcl/Tk and CustomTkinter render widgets using internal canvas primitives and do not implement Microsoft UI Automation (UIA) or MSAA providers on Windows.
-   - Windows Narrator cannot inspect inner canvas widgets, sliders, or segmented buttons. OmniCapture provides accessible fallbacks: 100% keyboard operability (Tab order, Space/Enter, arrow keys), visible 2px focus rings, live caption status updates (`WM_SETTEXT`), and native Windows Action Center notifications.
-2. **Frosted Glass Approximation**:
-   - Tk lacks a continuous hardware blur compositor. OmniCapture implements high-performance pre-blurred ambient snapshot slices for popups, which automatically fall back to solid flat surfaces during active recording to eliminate video encoder contention.
+For additional platform diagnostics, open **Settings → Diagnostics** inside the app or read [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ---
 
 ## 🗺️ Roadmap
 
-- [x] **v1.0.0**: Bundled portable runtime (scrcpy 3.3.4 + ADB).
-- [x] **v1.0.0**: 60 FPS low-latency display mirroring & stealth front/back camera streaming.
-- [x] **v1.0.0**: Linux kernel UHID mouse/keyboard hardware simulation (bypasses Xiaomi/POCO locks).
-- [x] **v1.1.0**: Dual simultaneous recording (PC Screen + Mobile Camera saved as 2 separate files).
-- [x] **v1.2.0**: Modern Windows 11 GUI dashboard & system tray background service.
-- [x] **v1.3.0**: Broadcast console with DAW audio mixer and Light/Dark Fluent design tokens.
-- [x] **v1.4.0**: Recording crash-safety (MKV/fragmented MP4), Win32 Job Object process hygiene, 1366x768 adaptive ergonomics, 21-state matrix.
-- [x] **v2.0.0**: Zero-terminal desktop launchers (`studio.py` / `OmniCapture Studio.vbs`).
-- [x] **v3.0.0 (Version 2 Desktop App)**: Modern Electron + React + WebCodecs desktop studio (`desktop/`), live `OmniCapture Camera` + `OBS Virtual Camera` bridge (`1280x720`, `640x480`, `640x360`, `1920x1080`), Pause/Resume live recording, Preview Lock/Snapshot/Rotate, and Microsoft Store APPX/MSIX support ([docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md) · [PRIVACY.md](PRIVACY.md)).
+- [x] **v1.0.0**: Portable `scrcpy 3.3.4` + ADB CLI, 60 FPS mirroring, stealth camera streaming, UHID touch emulation.
+- [x] **v1.1.0 (`classic-cli`)**: Simultaneous PC Screen + Mobile Camera dual recording with synchronized stop.
+- [x] **v1.2.0 – v2.0.0**: Python CustomTkinter desktop dashboard, system tray, Light/Dark design tokens, zero-terminal launchers.
+- [x] **v3.0.0 (`main` — Version 2 Desktop App)**: Modern Electron + React + WebCodecs desktop studio (`desktop/`), live **OmniCapture Camera** + **OBS Virtual Camera** bridge across browsers & Zoom (`1280×720`, `640×480`, `640×360`, `1920×1080`), Pause/Resume MP4 & MKV recording, Preview Lock/Snapshot/Rotate/Pan/Zoom, and Microsoft Store APPX/MSIX readiness ([docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md) · [PRIVACY.md](PRIVACY.md)).
+- [ ] **Store Release**: Signed Microsoft Partner Center MSIX submission & automatic Store update channel.
 
 ---
 
 ## 📜 License, Privacy & Third-Party Notices
 
-OmniCapture is released under the **Apache License 2.0**. See [LICENSE](LICENSE) for full legal text, and [PRIVACY.md](PRIVACY.md) for the Microsoft Store privacy policy.
-For upstream third-party component licenses and attributions (scrcpy, ADB, Electron, React, Lucide, FFmpeg), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+OmniCapture is open-source software licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details and [PRIVACY.md](PRIVACY.md) for the offline-first privacy policy.
+Third-party runtime notices and licenses (`scrcpy`, Android Debug Bridge, Electron, React, Lucide Icons, and FFmpeg) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
 <div align="center">
-  <sub>Developed with precision for high-performance Android capture workflows.</sub>
+  <sub>Built by <a href="https://github.com/rajvisual">Rahul Raj</a> — Clean Android mirroring, live virtual webcam, and zero-telemetry local capture for Windows.</sub>
 </div>
