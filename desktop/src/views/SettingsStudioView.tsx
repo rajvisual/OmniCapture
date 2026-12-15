@@ -58,6 +58,11 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
   const [ipError, setIpError] = useState<string | null>(null)
   const [diag, setDiag] = useState<DiagnosticsInfo | null>(null)
   const [loadingDiag, setLoadingDiag] = useState(false)
+  const [checkingUpdates, setCheckingUpdates] = useState(false)
+  const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
+    version: '3.0.0',
+    isStore: false,
+  })
   const [vcamStatus, setVcamStatus] = useState<{
     registered: boolean
     hklmRegistered: boolean
@@ -78,6 +83,10 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
       setLoadingDiag(false)
     }
   }
+
+  useEffect(() => {
+    window.omniApi.getAppInfo().then(setAppInfo).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (activeSection === 'Diagnostics' || activeSection === 'Devices') {
@@ -248,6 +257,46 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                       onUpdateConfig({ showPreviewDuringRecord: e.target.checked })
                     }
                   />
+                </div>
+
+                <div className="settings-row">
+                  <div>
+                    <h3>Updates &amp; version</h3>
+                    <p>
+                      OmniCapture v{appInfo.version} ·{' '}
+                      {appInfo.isStore ? 'Microsoft Store package' : 'Desktop package'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={checkingUpdates}
+                    onClick={async () => {
+                      setCheckingUpdates(true)
+                      try {
+                        const res = await window.omniApi.checkForUpdates()
+                        onShowToast(res.message)
+                      } finally {
+                        setCheckingUpdates(false)
+                      }
+                    }}
+                  >
+                    {checkingUpdates ? 'Checking…' : 'Check for updates'}
+                  </button>
+                </div>
+
+                <div className="settings-row">
+                  <div>
+                    <h3>Privacy &amp; permissions</h3>
+                    <p>All video, camera, and audio processing stays strictly on your PC.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => window.omniApi.openPrivacyPolicy()}
+                  >
+                    Privacy policy
+                  </button>
                 </div>
               </div>
             </>

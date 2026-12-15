@@ -431,6 +431,56 @@ app.whenReady().then(() => {
     }
   })
 
+  ipcMain.handle('updates:check', async (): Promise<{ ok: boolean; isStore: boolean; message: string }> => {
+    const current = app.getVersion()
+    if ((process as NodeJS.Process & { windowsStore?: boolean }).windowsStore) {
+      try {
+        await shell.openExternal('ms-windows-store://downloadsandupdates')
+        return { ok: true, isStore: true, message: 'Opened Microsoft Store to check for app updates.' }
+      } catch {
+        return { ok: false, isStore: true, message: 'Could not open Microsoft Store. Open Microsoft Store → Downloads from Start.' }
+      }
+    }
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 4500)
+      const res = await fetch('https://api.github.com/repos/rajvisual/OmniCapture/releases/latest', {
+        headers: { 'User-Agent': `OmniCapture/${current}` },
+        signal: controller.signal,
+      })
+      clearTimeout(timer)
+      if (res.ok) {
+        const data = (await res.json()) as { tag_name?: string; html_url?: string }
+        const latestTag = String(data?.tag_name || '').trim()
+        const normLatest = latestTag.replace(/^v/i, '')
+        if (normLatest && normLatest !== current && normLatest.localeCompare(current, undefined, { numeric: true }) > 0) {
+          if (data.html_url && data.html_url.startsWith('https://github.com/rajvisual/OmniCapture')) {
+            await shell.openExternal(data.html_url)
+          }
+          return { ok: true, isStore: false, message: `Update available (${latestTag}). Opened release page.` }
+        }
+        return { ok: true, isStore: false, message: `You are up to date (OmniCapture v${current}).` }
+      }
+    } catch {
+      // fall through to offline/release fallback
+    }
+    return { ok: true, isStore: false, message: `Running OmniCapture v${current}. Connect to the internet to check GitHub Releases.` }
+  })
+
+  ipcMain.handle('app:open-privacy', async (): Promise<boolean> => {
+    try {
+      await shell.openExternal('https://github.com/rajvisual/OmniCapture/blob/main/PRIVACY.md')
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  ipcMain.handle('app:get-info', () => ({
+    version: app.getVersion(),
+    isStore: Boolean((process as NodeJS.Process & { windowsStore?: boolean }).windowsStore),
+  }))
+
   ipcMain.handle('desktop:sources', async () => {
     const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] })
     return sources.map((s) => ({

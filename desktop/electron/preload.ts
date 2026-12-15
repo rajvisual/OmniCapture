@@ -13,6 +13,10 @@ import {
 
 const api = {
   openStoreUpdates: (): Promise<boolean> => ipcRenderer.invoke('updates:open-store'),
+  checkForUpdates: (): Promise<{ ok: boolean; isStore: boolean; message: string }> =>
+    ipcRenderer.invoke('updates:check'),
+  openPrivacyPolicy: (): Promise<boolean> => ipcRenderer.invoke('app:open-privacy'),
+  getAppInfo: (): Promise<{ version: string; isStore: boolean }> => ipcRenderer.invoke('app:get-info'),
 
   // Window chrome controls
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),

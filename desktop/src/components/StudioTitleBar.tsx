@@ -23,6 +23,7 @@ export type DesktopMenuAction =
   | 'help-connection'
   | 'help-diagnostics'
   | 'check-updates'
+  | 'open-privacy'
   | 'about'
 
 interface StudioTitleBarProps {
@@ -207,6 +208,12 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('help-shortcuts')}>
                 <span>Keyboard shortcuts</span>
+              </button>
+              <button type="button" className="menu-item" onClick={() => runAction('check-updates')}>
+                <span>Check for updates</span>
+              </button>
+              <button type="button" className="menu-item" onClick={() => runAction('open-privacy')}>
+                <span>Privacy policy</span>
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('about')}>
                 <span>About OmniCapture</span>

@@ -233,6 +233,9 @@ export interface OmniApi {
   deleteRecording: (filePath: string) => Promise<ActionResult>
 
   openStoreUpdates: () => Promise<boolean>
+  checkForUpdates: () => Promise<{ ok: boolean; isStore: boolean; message: string }>
+  openPrivacyPolicy: () => Promise<boolean>
+  getAppInfo: () => Promise<{ version: string; isStore: boolean }>
   getDiagnostics: (deviceId?: string) => Promise<DiagnosticsInfo>
   getVirtualCamStatus: () => Promise<{
     registered: boolean

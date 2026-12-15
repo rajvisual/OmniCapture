@@ -37,6 +37,10 @@ export function App() {
   const [wifiIpError, setWifiIpError] = useState<string | null>(null)
   const [helpModalOpen, setHelpModalOpen] = useState(false)
   const [aboutModalOpen, setAboutModalOpen] = useState(false)
+  const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
+    version: '3.0.0',
+    isStore: false,
+  })
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg)
@@ -66,6 +70,7 @@ export function App() {
 
   useEffect(() => {
     window.omniApi.getConfig().then(setConfig)
+    window.omniApi.getAppInfo().then(setAppInfo).catch(() => {})
     window.omniApi.getSessions().then(setSessions)
     window.omniApi.isMaximized().then(setIsMaximized)
     window.omniApi.getDiagnostics().then((d) => setDiskFreeBytes(d.diskFreeBytes))
@@ -188,8 +193,10 @@ export function App() {
       setSettingsSection('Diagnostics')
       setActiveTab('settings')
     } else if (action === 'check-updates') {
-      const opened = await window.omniApi.openStoreUpdates()
-      if (!opened) showToast('Could not open Microsoft Store. Try opening Microsoft Store from Start.')
+      const res = await window.omniApi.checkForUpdates()
+      showToast(res.message)
+    } else if (action === 'open-privacy') {
+      await window.omniApi.openPrivacyPolicy()
     } else if (action === 'about') {
       setAboutModalOpen(true)
     }
@@ -485,7 +492,7 @@ export function App() {
         >
           <div
             className="card"
-            style={{ width: 420, padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}
+            style={{ width: 440, padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}
             onClick={(e) => e.stopPropagation()}
           >
             <span className="cap" style={{ color: 'var(--accent)' }}>
@@ -493,10 +500,30 @@ export function App() {
             </span>
             <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>OmniCapture Desktop</h3>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>
-              Version 3.0.0 · Local-only zero-terminal PC &amp; Android screen/camera capture studio.
-              Your recordings and streams stay strictly on your PC.
+              Version {appInfo.version} · {appInfo.isStore ? 'Microsoft Store' : 'Desktop Edition'} ·
+              Local-only zero-terminal PC &amp; Android screen/camera capture studio. Your
+              recordings and streams stay strictly on your PC.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 10 }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    const res = await window.omniApi.checkForUpdates()
+                    showToast(res.message)
+                  }}
+                >
+                  Check for updates
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => window.omniApi.openPrivacyPolicy()}
+                >
+                  Privacy policy
+                </button>
+              </div>
               <button type="button" className="btn primary" onClick={() => setAboutModalOpen(false)}>
                 Done
               </button>
