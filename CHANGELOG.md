@@ -5,6 +5,16 @@ All notable changes to the **OmniCapture** project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-15
+
+### Added
+- **OmniCapture Desktop v3.0.0 (`desktop/`) — 2nd Major Edition**:
+  - Built a modern Electron + React + TypeScript desktop studio alongside the original terminal-based **Version 1 CLI** (`classic-cli` branch / `v1.1.0`).
+  - Hardware-accelerated in-app H.264 `WebCodecs VideoDecoder` preview for Android Display, Mobile Camera, PC Display, and Dual Split/Corner scenes.
+  - Native Windows Virtual Camera driver (`omni-vcam64.dll` / `omni-vcam32.dll`) + `omni-vcam-feeder.exe` broadcasting `OmniCapture Camera` and `OBS Virtual Camera` across Chrome, Edge, Brave, and desktop video apps with multi-resolution negotiation (`1280x720`, `640x480`, `640x360`, `1920x1080`) and AppContainer ACL compatibility.
+  - Preview Lock, Snapshot capture, Camera Rotate (`0/90/180/270`), Pause/Resume live recording without dropping preview, UHID remote phone navigation, and Dark/Light themes.
+  - Added Microsoft Store readiness: `PRIVACY.md`, `docs/MICROSOFT_STORE.md`, and `electron-builder` `appx` target (`npm run dist:store`).
+
 ## [2.0.0] - 2026-11-28
 
 ### Added

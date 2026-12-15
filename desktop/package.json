@@ -1,0 +1,104 @@
+{
+  "name": "omnicapture-desktop",
+  "version": "3.0.0",
+  "description": "OmniCapture Desktop — Zero-Terminal Display Mirror, Stealth Camera & Dual Recording Studio",
+  "author": "Rahul Raj",
+  "license": "Apache-2.0",
+  "main": "dist-main/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.node.json && electron .\"",
+    "build:main": "tsc -p tsconfig.node.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "test": "npm run build:main && node --test tests/verify.mjs",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win nsis",
+    "dist:store": "npm run build && electron-builder --win appx"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.omnicapture.desktop",
+    "productName": "OmniCapture",
+    "copyright": "Copyright (c) 2026 Rahul Raj",
+    "afterPack": "./scripts/after-pack.js",
+    "asar": true,
+    "compression": "maximum",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-main/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../assets/logo",
+        "to": "assets/logo",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": true,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../assets/logo/omnicapture.ico",
+      "artifactName": "OmniCapture-Desktop-v${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OmniCapture",
+      "installerIcon": "../assets/logo/omnicapture.ico",
+      "uninstallerIcon": "../assets/logo/omnicapture.ico"
+    },
+    "appx": {
+      "applicationId": "OmniCaptureDesktop",
+      "identityName": "RahulRaj.OmniCapture",
+      "publisher": "CN=REPLACE_WITH_MICROSOFT_STORE_PUBLISHER_ID",
+      "publisherDisplayName": "Rahul Raj",
+      "displayName": "OmniCapture",
+      "languages": [
+        "en-US"
+      ]
+    }
+  }
+}

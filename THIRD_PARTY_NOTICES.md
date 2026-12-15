@@ -38,3 +38,8 @@ OmniCapture bundles or links with several open-source libraries and utilities. W
 - **Source**: https://ffmpeg.org
 - **License**: GNU Lesser General Public License (LGPL) / GNU General Public License (GPL)
 - **Notice**: FFmpeg is **NOT** bundled inside the OmniCapture repository. It is an optional external dependency installed by the user (e.g. via `winget install Gyan.FFmpeg`) or placed inside `bin/ffmpeg.exe`. OmniCapture invokes FFmpeg as an independent subprocess via command-line arguments without static or dynamic code linkage.
+
+### 7. Electron, React & Lucide Icons (Desktop App v3.0.0)
+- **Sources**: https://www.electronjs.org | https://react.dev | https://lucide.dev
+- **License**: MIT License
+- **Usage**: Native Windows desktop shell, WebCodecs hardware H.264 rendering UI, and vector iconography inside `desktop/`.

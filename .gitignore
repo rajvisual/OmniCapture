@@ -76,3 +76,6 @@ docs/qa_shots/
 *.sync.json
 .omni_active_recording.json
 *.zip
+
+# Local agent/IDE scratch metadata
+.agents/

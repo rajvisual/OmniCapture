@@ -21,19 +21,39 @@
 
 ---
 
-## ⚡ Public Editions & Download
+## ⚡ Public Versions & Editions
 
-OmniCapture is maintained in dedicated desktop editions and terminal interfaces to serve both graphical workflow creators and automation workflows:
+OmniCapture is maintained on GitHub in two primary versions — the original **Terminal / CLI edition (1st Version)** and the modern **Desktop Studio application (2nd Version, prepared for Microsoft Store publication)**:
 
-| Edition | Version | Interface | Best For | Requirements | Download & Run |
+| Version | Edition | Interface | Branch / Tag | Highlights | Requirements |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **OmniCapture Studio** | **v2.0.0** | **Broadcast Studio GUI** | Content creators, educators, and streamers needing live multi-scene viewfinders, audio meters, crash survival, and 1-click recording with a 100% zero-terminal desktop experience. | Windows 11 / 10 64-bit<br>• Android phone (USB/Wi-Fi)<br>• FFmpeg installed | [📥 Download v2.0.0 Portable (.zip)](https://github.com/rajvisual/OmniCapture/releases/download/v2.0.0/OmniCapture-Studio-v2.0.0-Windows-x64-Portable.zip)<br>Double-click `OmniCapture.exe` or `studio.pyw` |
-| **OmniCapture Classic** | **v2.0.0** | **DroidCam-Style Client GUI** | Users wanting a dedicated, lightweight phone-as-webcam client for Zoom, Teams, and Meet. Features a large 16:9 camera viewport, Properties, Filters, Sources list with eye/lock toggles, and a graduated -60..0 dB Audio Mixer. | Windows 10 / 11<br>• Android phone (USB/Wi-Fi)<br>• Python 3.10+ | Double-click `OmniCapture Classic.vbs`<br>or run `python omni.py classic` |
-| **OmniCapture CLI** | **v1.1.0** *(Stable)* | **Terminal / CLI Only** | Developers, automation scripts, minimal headless rigs, and users who prefer a pure terminal menu with zero GUI overhead. | Windows 10 / 11<br>• Python 3.10+ or portable<br>• Android phone | [📥 View v1.1.0 Classic Release](https://github.com/rajvisual/OmniCapture/releases/tag/v1.1.0)<br>Run `python omni.py` |
+| **Version 2** *(Latest)* | **OmniCapture Desktop** (`v3.0.0`) | **Electron + React Desktop App** (`desktop/`) | [`main`](https://github.com/rajvisual/OmniCapture/tree/main) · [`v3.0.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v3.0.0) | Hardware-accelerated WebCodecs in-app H.264 preview, **Live Phone Virtual Webcam** (`OmniCapture Camera` & `OBS Virtual Camera` bridge for Chrome/Edge/Brave/Zoom), simultaneous PC + Mobile capture & MP4/MKV recording with Pause/Resume, Preview Lock/Zoom/Pan/Snapshot/Rotate, Light & Dark themes, and Microsoft Store MSIX packaging readiness. | Windows 10 / 11 64-bit<br>• Android phone (USB/Wi-Fi)<br>• FFmpeg (`winget install Gyan.FFmpeg` or in `bin/`) |
+| **Version 1** | **OmniCapture CLI** (`v1.1.0`) | **Terminal-Based CLI** | [`classic-cli`](https://github.com/rajvisual/OmniCapture/tree/classic-cli) · [`v1.1.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v1.1.0) | Original keyboard-driven terminal menu (`python omni.py`), fast headless ADB/scrcpy capture, stealth camera streaming, UHID touch emulation, and scripting automation with zero GUI overhead. | Windows 10 / 11<br>• Python 3.10+<br>• Android phone |
 
 > [!NOTE]
-> **FFmpeg Requirement for Studio Edition**:
-> Until the standalone installer bundles FFmpeg directly, PC screen capture requires FFmpeg in your system PATH or `bin/` directory. Install it in one command via PowerShell:
+> **Microsoft Store Publishing**: OmniCapture Desktop (`desktop/`) includes `electron-builder` APPX/MSIX configuration (`npm run dist:store`), AppContainer-safe virtual camera staging, a Store submission checklist in [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md), and a public [Privacy Policy](PRIVACY.md).
+
+### Quick Start (Version 2 — Desktop App)
+
+```powershell
+cd desktop
+npm install
+npm run dev       # Development mode (Vite + Electron)
+npm run dist      # Build Windows NSIS installer (desktop/release/)
+npm run dist:store # Build Microsoft Store APPX/MSIX package
+```
+
+### Quick Start (Version 1 — Terminal / CLI)
+
+```powershell
+git checkout classic-cli   # or run python omni.py directly
+pip install -r requirements.txt
+python omni.py
+```
+
+> [!NOTE]
+> **FFmpeg Requirement**:
+> PC screen recording and Virtual Webcam encoding use FFmpeg in `PATH` or `bin/`. Install FFmpeg in one command via PowerShell:
 > ```powershell
 > winget install Gyan.FFmpeg
 > ```
@@ -380,15 +400,15 @@ For detailed debugging steps, see [docs/troubleshooting.md](docs/troubleshooting
 - [x] **v1.2.0**: Modern Windows 11 GUI dashboard & system tray background service.
 - [x] **v1.3.0**: Broadcast console with DAW audio mixer and Light/Dark Fluent design tokens.
 - [x] **v1.4.0**: Recording crash-safety (MKV/fragmented MP4), Win32 Job Object process hygiene, 1366x768 adaptive ergonomics, 21-state matrix.
-- [ ] **v1.5.0**: Zero-dependency Inno Setup Windows installer with bundled FFmpeg runtime.
-- [ ] **v2.0.0**: Modernized Qt / WinUI 3 architecture with full native Microsoft UI Automation (UIA) providers.
+- [x] **v2.0.0**: Zero-terminal desktop launchers (`studio.py` / `OmniCapture Studio.vbs`).
+- [x] **v3.0.0 (Version 2 Desktop App)**: Modern Electron + React + WebCodecs desktop studio (`desktop/`), live `OmniCapture Camera` + `OBS Virtual Camera` bridge (`1280x720`, `640x480`, `640x360`, `1920x1080`), Pause/Resume live recording, Preview Lock/Snapshot/Rotate, and Microsoft Store APPX/MSIX support ([docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md) · [PRIVACY.md](PRIVACY.md)).
 
 ---
 
-## 📜 License & Third-Party Notices
+## 📜 License, Privacy & Third-Party Notices
 
-OmniCapture is released under the **Apache License 2.0**. See [LICENSE](LICENSE) for full legal text.
-For upstream third-party component licenses and attributions (scrcpy, ADB, CustomTkinter, Pillow, Pystray, FFmpeg), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+OmniCapture is released under the **Apache License 2.0**. See [LICENSE](LICENSE) for full legal text, and [PRIVACY.md](PRIVACY.md) for the Microsoft Store privacy policy.
+For upstream third-party component licenses and attributions (scrcpy, ADB, Electron, React, Lucide, FFmpeg), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

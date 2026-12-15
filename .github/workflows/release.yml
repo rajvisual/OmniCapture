@@ -1,16 +1,74 @@
-name: Build & Release Portable Windows Bundle
+name: Build & Release OmniCapture (Windows)
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build Standalone Windows Executable
+  build-desktop:
+    name: Build OmniCapture Desktop App (v3+)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v3')
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Dependencies, Typecheck, Build & Test
+        working-directory: desktop
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+          node --test tests/verify.mjs
+
+      - name: Package Windows NSIS Installer
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npx electron-builder --win nsis -c.win.signAndEditExecutable=false
+
+      - name: Package Portable Archive & Checksums
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_name }}") { "${{ github.ref_name }}" } else { "dev" }
+          $zipName = "OmniCapture-Desktop-$tag-Windows-x64-Portable.zip"
+          Compress-Archive -Path "desktop\release\win-unpacked\*" -DestinationPath "desktop\release\$zipName" -CompressionLevel Optimal
+          $files = Get-ChildItem "desktop\release\*.exe", "desktop\release\*.zip"
+          $sums = foreach ($f in $files) {
+            $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          Set-Content -Path "desktop\release\SHA256SUMS.txt" -Value $sums
+
+      - name: Publish Release Assets to GitHub
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v3')
+        with:
+          files: |
+            desktop/release/*.exe
+            desktop/release/*.zip
+            desktop/release/SHA256SUMS.txt
+          generate_release_notes: true
+
+  build-legacy-python:
+    name: Build Legacy Terminal / Python Bundle (v1-v2)
+    if: startsWith(github.ref, 'refs/tags/v1') || startsWith(github.ref, 'refs/tags/v2')
     runs-on: windows-latest
 
     steps:
@@ -44,17 +102,12 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $zipName = "OmniCapture-$tag-Windows-x64-Portable.zip"
           $zipPath = "dist\$zipName"
-          Write-Host "Creating archive: $zipName..."
           Compress-Archive -Path "dist\OmniCapture\*" -DestinationPath $zipPath -CompressionLevel Optimal
-          
           $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
-          $checksumLine = "$hash  $zipName"
-          Set-Content -Path "dist\SHA256SUMS.txt" -Value $checksumLine
-          Write-Host "SHA256: $checksumLine"
+          Set-Content -Path "dist\SHA256SUMS.txt" -Value "$hash  $zipName"
 
       - name: Publish Release Assets to GitHub
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
             dist/OmniCapture-*-Windows-x64-Portable.zip
