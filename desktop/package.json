@@ -92,10 +92,10 @@
     },
     "appx": {
       "applicationId": "OmniCaptureDesktop",
-      "identityName": "RahulRaj.OmniCapture",
-      "publisher": "CN=REPLACE_WITH_MICROSOFT_STORE_PUBLISHER_ID",
-      "publisherDisplayName": "Rahul Raj",
-      "displayName": "OmniCapture",
+      "identityName": "RajVisual.OmniCaptureStudio",
+      "publisher": "CN=6CD1B90F-935C-40E4-9D62-711F8242C2DE",
+      "publisherDisplayName": "RajVisual",
+      "displayName": "OmniCapture Studio",
       "languages": [
         "en-US"
       ]
