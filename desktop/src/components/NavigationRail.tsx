@@ -15,7 +15,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
 }) => {
   return (
     <nav className="nav-rail" aria-label="Workspace navigation">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+      <div data-tour="nav-rail-main" style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
         <button
           type="button"
           className="rail-btn"

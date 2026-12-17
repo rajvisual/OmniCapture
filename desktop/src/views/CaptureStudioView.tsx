@@ -1056,6 +1056,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
 
             {/* Live Phone Camera Quick Card */}
             <div
+              data-tour="vcam-card"
               className="sidebar-card"
               title="Broadcasts live phone camera as 'OmniCapture Camera' & 'OBS Virtual Camera' for Chrome, Zoom & Meet"
               style={{
@@ -1131,7 +1132,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
             </div>
 
             {/* Capture Settings + PC/Phone Segmented Toggle */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <div data-tour="capture-modes" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                 Capture settings
               </span>
@@ -1530,7 +1531,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
               )}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div data-tour="stage-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               {!phoneStageBlocked && (
                 <>
                   <button
@@ -2359,6 +2360,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
 
         {/* Bottom Recording Transport Bar */}
         <footer
+          data-tour="record-bar"
           className="card"
           style={{
             height: 64,
