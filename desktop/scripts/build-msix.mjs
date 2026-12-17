@@ -18,7 +18,10 @@ const displayName = appx.displayName || 'OmniCapture Studio'
 const appId = appx.applicationId || 'OmniCaptureDesktop'
 const verParts = String(pkg.version || '3.0.0').split('.')
 while (verParts.length < 4) verParts.push('0')
-const msixVersion = verParts.slice(0, 4).join('.')
+const msixVersion =
+  process.env.MSIX_VERSION && /^\d+\.\d+\.\d+\.\d+$/.test(process.env.MSIX_VERSION)
+    ? process.env.MSIX_VERSION
+    : verParts.slice(0, 4).join('.')
 const outMsix = path.join(releaseDir, `OmniCapture-Studio-${msixVersion}-x64.msix`)
 
 if (!fs.existsSync(path.join(unpackedDir, 'OmniCapture.exe'))) {
@@ -39,6 +42,16 @@ function findMakeAppx() {
 fs.rmSync(stageDir, { recursive: true, force: true })
 fs.mkdirSync(stageDir, { recursive: true })
 fs.cpSync(unpackedDir, stageDir, { recursive: true })
+
+const repoRoot = path.resolve(desktopDir, '..')
+const licensesDir = path.join(stageDir, 'resources', 'licenses')
+fs.mkdirSync(licensesDir, { recursive: true })
+for (const docName of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'PRIVACY.md']) {
+  const srcDoc = path.join(repoRoot, docName)
+  if (fs.existsSync(srcDoc)) {
+    fs.copyFileSync(srcDoc, path.join(licensesDir, docName))
+  }
+}
 
 const assetsDir = path.join(stageDir, 'assets')
 fs.mkdirSync(assetsDir, { recursive: true })
