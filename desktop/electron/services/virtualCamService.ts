@@ -439,8 +439,8 @@ export class VirtualCamService {
       'pipe:0',
       '-vf',
       `${rotFilter}scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black`,
-      '-vsync',
-      '0',
+      '-fps_mode',
+      'passthrough',
       '-pix_fmt',
       'nv12',
       '-flush_packets',
@@ -476,7 +476,7 @@ export class VirtualCamService {
           this.stopStandbyLoop()
         }
         const fStdin = this.feederProc?.stdin
-        if (fStdin && !fStdin.destroyed && fStdin.writable && fStdin.writableLength < FRAME_BYTES) {
+        if (fStdin && !fStdin.destroyed && fStdin.writable && fStdin.writableLength <= FRAME_BYTES) {
           try {
             fStdin.write(frame)
           } catch {
