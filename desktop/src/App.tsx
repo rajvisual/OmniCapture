@@ -41,7 +41,7 @@ export function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [onboardingStep, setOnboardingStep] = useState(0)
   const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
-    version: '3.0.0',
+    version: '3.0.1',
     isStore: false,
   })
 

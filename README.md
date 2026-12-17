@@ -24,12 +24,12 @@
 
 | Version | Edition | Branch / Tag | Summary |
 | :--- | :--- | :--- | :--- |
-| **Version 2** *(Microsoft Store & Latest)* | **OmniCapture Desktop (`v3.0.0`)** | [`main`](https://github.com/rajvisual/OmniCapture/tree/main) · [`v3.0.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v3.0.0) | Electron + React + WebCodecs desktop app (`desktop/`), Live Phone Virtual Webcam (`OmniCapture Camera` + `OBS Virtual Camera`), dual PC + Phone recording, Light/Dark themes, and Microsoft Store APPX/MSIX packaging. |
+| **Version 2** *(Microsoft Store & Latest)* | **OmniCapture Desktop (`v3.0.1`)** | [`main`](https://github.com/rajvisual/OmniCapture/tree/main) · [`v3.0.1`](https://github.com/rajvisual/OmniCapture/releases/tag/v3.0.1) | Electron + React + WebCodecs desktop app (`desktop/`), Live Phone Virtual Webcam (`OmniCapture Camera` + `OBS Virtual Camera`), dual PC + Phone recording, Light/Dark themes, and Microsoft Store APPX/MSIX packaging. |
 | **Version 1** *(GitHub CLI Only)* | **OmniCapture CLI (`v1.1.0`)** | [`classic-cli`](https://github.com/rajvisual/OmniCapture/tree/classic-cli) · [`v1.1.0`](https://github.com/rajvisual/OmniCapture/releases/tag/v1.1.0) | Original Python terminal CLI (`omni.py`) archived on GitHub (not published to the Microsoft Store). |
 
 ---
 
-## Screenshots — Desktop App (`v3.0.0`)
+## Screenshots — Desktop App (`v3.0.1`)
 
 | Live Phone Camera & Virtual Webcam (Dark) | Phone Screen + Camera Dual Overlay (Light) |
 | :---: | :---: |
