@@ -40,7 +40,12 @@ app.setAppUserModelId('com.omnicapture.desktop')
 
 process.on('uncaughtException', (err) => {
   const code = (err as NodeJS.ErrnoException)?.code
-  if (code === 'EPIPE' || code === 'ECONNRESET' || code === 'ERR_STREAM_WRITE_AFTER_END') {
+  if (
+    code === 'EPIPE' ||
+    code === 'EOF' ||
+    code === 'ECONNRESET' ||
+    code === 'ERR_STREAM_WRITE_AFTER_END'
+  ) {
     return
   }
   console.error('[OmniCapture uncaughtException]', err)

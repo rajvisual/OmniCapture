@@ -1057,16 +1057,24 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                     Live phone camera
                   </span>
-                  <span style={{ fontSize: 10.5, color: liveCamActive ? 'var(--accent)' : 'var(--muted)' }}>
-                    {liveCamActive
-                      ? vcamInfo?.obsAvailable
-                        ? 'Live · OmniCapture & OBS Cam'
-                        : 'Live · OmniCapture Camera'
-                      : 'Virtual webcam'}
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: liveCamActive ? 700 : 400,
+                      color: liveCamActive ? 'var(--accent)' : 'var(--muted)',
+                    }}
+                  >
+                    Virtual webcam
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: liveCamActive ? 600 : 400,
+                      color: liveCamActive ? 'var(--accent)' : 'var(--muted)',
+                    }}
+                  >
                     {liveCamActive ? 'On' : 'Off'}
                   </span>
                   <input
