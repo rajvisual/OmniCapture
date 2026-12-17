@@ -119,13 +119,15 @@ export class FfmpegService {
     args.push('-c:v', codec)
 
     if (codec === 'h264_amf') {
-      args.push('-quality', 'speed', '-rc', 'cbr')
+      args.push('-quality', 'balanced', '-rc', 'vbr_peak', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
     } else if (codec === 'h264_nvenc') {
-      args.push('-preset', 'p1', '-tune', 'll')
+      args.push('-preset', 'p2', '-tune', 'll', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
     } else if (codec === 'h264_qsv') {
-      args.push('-preset', 'veryfast')
+      args.push('-preset', 'veryfast', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
+    } else if (codec === 'h264_mf') {
+      args.push('-rate_control', 'cbr', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
     } else if (codec === 'libx264') {
-      args.push('-preset', 'ultrafast', '-crf', '23')
+      args.push('-preset', 'veryfast', '-crf', '18', '-g', '60')
     }
 
     args.push('-pix_fmt', 'yuv420p')

@@ -493,8 +493,8 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     const nextScreenKey = needsScreen ? `${devId}|${maxEdge}|${screenFps}` : ''
 
     const facing = config.defaultCameraFacing === 'front' ? 'front' : 'back'
-    const camSize = mode === 'phone-combined' ? '640x480' : config.defaultCameraSize || '1280x720'
-    const camFps = mode === 'phone-combined' ? 24 : Math.min(fps, 30)
+    const camSize = mode === 'phone-combined' ? '1280x720' : config.defaultCameraSize || '1280x720'
+    const camFps = Math.min(fps, 30)
     const camScreenOff = mode === 'phone-camera' ? Boolean(config.screenOffCamera) : false
     const nextCamKey = needsCam ? `${devId}|${facing}|${camSize}|${camFps}|${camScreenOff}` : ''
 

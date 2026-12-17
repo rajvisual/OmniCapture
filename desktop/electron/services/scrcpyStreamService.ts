@@ -245,10 +245,10 @@ export class ScrcpyStreamService {
 
       const targetBitRate =
         kind === 'camera' && (opts.cameraSize === '640x480' || opts.cameraSize === '864x480')
-          ? '3000000'
+          ? '6000000'
           : kind === 'camera'
-          ? '4000000'
-          : '14000000'
+          ? '8000000'
+          : '16000000'
 
       const serverArgs = [
         `CLASSPATH=${remoteJarPath}`,
@@ -266,16 +266,11 @@ export class ScrcpyStreamService {
         `video_bit_rate=${targetBitRate}`,
         'power_off_on_close=false',
       ]
-      serverArgs.push(
-        kind === 'screen'
-          ? 'video_codec_options=i-frame-interval=1'
-          : 'video_codec_options=i-frame-interval=2'
-      )
+      serverArgs.push('video_codec_options=i-frame-interval=1')
 
       if (kind === 'camera') {
         const facing = opts.cameraFacing || 'back'
-        const requestedSize = opts.cameraSize || '1280x720'
-        const camSize = requestedSize === '1920x1080' ? '1280x720' : requestedSize
+        const camSize = opts.cameraSize || '1280x720'
         const camFps = Math.min(opts.cameraFps || 30, 30)
         serverArgs.push(
           'video_source=camera',
