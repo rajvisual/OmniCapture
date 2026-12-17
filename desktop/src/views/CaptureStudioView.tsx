@@ -1,5 +1,25 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  ArrowLeft,
+  Camera,
+  Columns2,
+  FlipHorizontal2,
+  Gamepad2,
+  Grid3x3,
+  Home,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Moon,
+  PictureInPicture2,
+  RefreshCw,
+  RotateCw,
+  Smartphone,
+  Sun,
+  Unlock,
+  Video,
+} from 'lucide-react'
+import {
   FullscreenIcon,
   PcMonitorIcon,
   PhoneOutlineIcon,
@@ -1516,138 +1536,121 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewFit((f) => (f === 'contain' ? 'cover' : 'contain'))}
-                    title="Switch between Fit (full view) and Fill (edge-to-edge crop)"
+                    aria-label={previewFit === 'cover' ? 'Switch to Fit' : 'Switch to Fill'}
+                    title={previewFit === 'cover' ? 'Fill (click for Fit)' : 'Fit (click for Fill)'}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       background: previewFit === 'cover' ? 'var(--selected)' : 'transparent',
                       border: '1px solid var(--border)',
                       borderRadius: 6,
-                      padding: '3px 7px',
+                      padding: '4px 7px',
                       color: previewFit === 'cover' ? 'var(--accent)' : 'var(--muted)',
-                      fontSize: 11,
-                      fontWeight: 600,
                       cursor: 'pointer',
                     }}
                   >
-                    {previewFit === 'cover' ? 'Fill' : 'Fit'}
+                    {previewFit === 'cover' ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowGrid((g) => !g)}
+                    aria-label="Toggle framing grid"
                     title="Toggle 3×3 rule-of-thirds framing grid"
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       background: showGrid ? 'var(--selected)' : 'transparent',
                       border: '1px solid var(--border)',
                       borderRadius: 6,
-                      padding: '3px 7px',
+                      padding: '4px 7px',
                       color: showGrid ? 'var(--accent)' : 'var(--muted)',
-                      fontSize: 11,
-                      fontWeight: 600,
                       cursor: 'pointer',
                     }}
                   >
-                    Grid
+                    <Grid3x3 size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewMirror((m) => !m)}
+                    aria-label="Mirror preview horizontally"
                     title="Flip preview horizontally (mirror)"
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       background: previewMirror ? 'var(--selected)' : 'transparent',
                       border: '1px solid var(--border)',
                       borderRadius: 6,
-                      padding: '3px 7px',
+                      padding: '4px 7px',
                       color: previewMirror ? 'var(--accent)' : 'var(--muted)',
-                      fontSize: 11,
-                      fontWeight: 600,
                       cursor: 'pointer',
                     }}
                   >
-                    Mirror
+                    <FlipHorizontal2 size={14} />
                   </button>
                   <button
                     type="button"
                     aria-pressed={previewLocked}
+                    aria-label={previewLocked ? 'Unlock preview' : 'Lock preview'}
                     onClick={() => setPreviewLocked((l) => !l)}
                     title="Lock preview zoom & position (remote control and recording still work)"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 4,
+                      justifyContent: 'center',
                       background: previewLocked ? 'var(--selected)' : 'transparent',
                       border: previewLocked ? '1px solid var(--banner-border)' : '1px solid var(--border)',
                       borderRadius: 6,
-                      padding: '3px 8px',
+                      padding: '4px 7px',
                       color: previewLocked ? 'var(--accent)' : 'var(--muted)',
-                      fontSize: 11,
-                      fontWeight: 600,
                       cursor: 'pointer',
-                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      {previewLocked ? (
-                        <>
-                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </>
-                      ) : (
-                        <>
-                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                          <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-                        </>
-                      )}
-                    </svg>
-                    <span>{previewLocked ? 'Locked' : 'Lock'}</span>
+                    {previewLocked ? <Lock size={14} /> : <Unlock size={14} />}
                   </button>
                   <button
                     type="button"
                     onClick={handleSnapshot}
+                    aria-label="Take snapshot"
                     title="Save instant PNG snapshot of current preview"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 4,
+                      justifyContent: 'center',
                       background: 'transparent',
                       border: '1px solid var(--border)',
                       borderRadius: 6,
-                      padding: '3px 8px',
+                      padding: '4px 7px',
                       color: 'var(--text)',
-                      fontSize: 11,
-                      fontWeight: 600,
                       cursor: 'pointer',
-                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                      <circle cx="12" cy="13" r="4" />
-                    </svg>
-                    <span>Snapshot</span>
+                    <Camera size={14} />
                   </button>
                   {mode === 'phone-camera' && !activeRecording && (
                     <button
                       type="button"
                       onClick={handleRotateCamera}
-                      title="Rotate camera preview and virtual webcam 90° clockwise"
+                      aria-label="Rotate camera 90 degrees"
+                      title={`Rotate camera preview and virtual webcam 90° clockwise${cameraRot ? ` (${cameraRot}°)` : ''}`}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 5,
+                        gap: 4,
                         background: cameraRot ? 'var(--selected)' : 'transparent',
                         border: '1px solid var(--border)',
                         borderRadius: 6,
-                        padding: '3px 8px',
+                        padding: '4px 7px',
                         color: cameraRot ? 'var(--accent)' : 'var(--text)',
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                        <polyline points="21 3 21 9 15 9" />
-                      </svg>
-                      <span>{cameraRot ? `Rotate · ${cameraRot}°` : 'Rotate'}</span>
+                      <RotateCw size={14} />
+                      {cameraRot > 0 && <span>{cameraRot}°</span>}
                     </button>
                   )}
                 </>
@@ -1655,19 +1658,25 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
               {connected && !activeRecording && (screenStreamId || camStreamId) && (
                 <button
                   type="button"
+                  aria-label="Reconnect stream"
+                  title="Reconnect stream"
                   onClick={() => {
                     if (screenStreamId) startScreenInApp()
                     if (camStreamId) startCamInApp()
                   }}
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     background: 'transparent',
-                    border: 0,
+                    border: '1px solid var(--border)',
+                    borderRadius: 6,
+                    padding: '4px 7px',
                     color: 'var(--muted)',
-                    fontSize: 12,
                     cursor: 'pointer',
                   }}
                 >
-                  Reconnect stream
+                  <RefreshCw size={13} />
                 </button>
               )}
               <span className={statusPill.cls}>{statusPill.label}</span>
@@ -2066,18 +2075,47 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                     flexShrink: 0,
                   }}
                 >
-                  {(['corner', 'split', 'camera', 'screen'] as PreviewLayout[]).map((ly) => (
-                    <button
-                      key={ly}
-                      type="button"
-                      className="lay"
-                      aria-pressed={layout === ly}
-                      onClick={() => onUpdateConfig({ previewLayout: ly })}
-                      style={{ width: 'auto', padding: '0 8px', fontSize: 11, textTransform: 'capitalize', whiteSpace: 'nowrap' }}
-                    >
-                      {ly}
-                    </button>
-                  ))}
+                  {(['corner', 'split', 'camera', 'screen'] as PreviewLayout[]).map((ly) => {
+                    const icon =
+                      ly === 'corner' ? (
+                        <PictureInPicture2 size={14} />
+                      ) : ly === 'split' ? (
+                        <Columns2 size={14} />
+                      ) : ly === 'camera' ? (
+                        <Video size={14} />
+                      ) : (
+                        <Smartphone size={14} />
+                      )
+                    const label =
+                      ly === 'corner'
+                        ? 'Corner PiP layout'
+                        : ly === 'split'
+                        ? 'Split side-by-side layout'
+                        : ly === 'camera'
+                        ? 'Camera only layout'
+                        : 'Screen only layout'
+                    return (
+                      <button
+                        key={ly}
+                        type="button"
+                        className="lay"
+                        aria-pressed={layout === ly}
+                        aria-label={label}
+                        title={label}
+                        onClick={() => onUpdateConfig({ previewLayout: ly })}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: 28,
+                          height: 24,
+                          padding: 0,
+                        }}
+                      >
+                        {icon}
+                      </button>
+                    )
+                  })}
                 </div>
               )}
 
@@ -2086,7 +2124,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 8,
+                    gap: 6,
                     borderLeft: '1px solid var(--border)',
                     paddingLeft: 10,
                     flexShrink: 0,
@@ -2095,26 +2133,28 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <button
                     type="button"
                     aria-pressed={remoteControlOn}
+                    aria-label={remoteControlOn ? 'Remote Control On' : 'Remote Control'}
                     onClick={() => {
                       if (activeMirror) onStopSession(activeMirror.id)
                       setRemoteControlOn((v) => !v)
                     }}
-                    title="Toggle in-app phone touch & key controls (no popup window)"
+                    title={remoteControlOn ? 'Remote Control: On (click to disable)' : 'Toggle in-app phone remote control'}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       background: remoteControlOn ? 'var(--selected)' : 'transparent',
-                      border: remoteControlOn ? '1px solid var(--banner-border)' : 0,
+                      border: remoteControlOn ? '1px solid var(--banner-border)' : '1px solid transparent',
                       borderRadius: 6,
-                      padding: remoteControlOn ? '2px 8px' : 0,
+                      width: 28,
+                      height: 24,
+                      padding: 0,
                       color: remoteControlOn ? 'var(--accent)' : 'var(--muted)',
-                      fontSize: 11.5,
-                      fontWeight: remoteControlOn ? 700 : 400,
                       cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      lineHeight: 1.35,
                       flexShrink: 0,
                     }}
                   >
-                    {remoteControlOn ? 'Remote Control: On' : 'Remote Control'}
+                    <Gamepad2 size={14} />
                   </button>
 
                   {remoteControlOn && (
@@ -2124,64 +2164,80 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onAction(window.omniApi.sendPhoneKey(devId, 4))}
+                            aria-label="Android Back"
                             title="Send Android Back (Alt+B)"
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
                               background: 'transparent',
                               border: 0,
+                              width: 24,
+                              height: 24,
                               color: 'var(--muted)',
-                              fontSize: 11.5,
                               cursor: 'pointer',
-                              whiteSpace: 'nowrap',
                             }}
                           >
-                            Back
+                            <ArrowLeft size={14} />
                           </button>
                           <button
                             type="button"
                             onClick={() => onAction(window.omniApi.sendPhoneKey(devId, 3))}
+                            aria-label="Android Home"
                             title="Send Android Home (Alt+H)"
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
                               background: 'transparent',
                               border: 0,
+                              width: 24,
+                              height: 24,
                               color: 'var(--muted)',
-                              fontSize: 11.5,
                               cursor: 'pointer',
-                              whiteSpace: 'nowrap',
                             }}
                           >
-                            Home
+                            <Home size={14} />
                           </button>
                         </>
                       )}
                       <button
                         type="button"
                         onClick={() => onAction(window.omniApi.turnScreenOff(devId))}
+                        aria-label="Turn phone screen off"
                         title="Turn phone screen off (Alt+O)"
                         style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                           background: 'transparent',
                           border: 0,
+                          width: 24,
+                          height: 24,
                           color: 'var(--muted)',
-                          fontSize: 11.5,
                           cursor: 'pointer',
-                          whiteSpace: 'nowrap',
                         }}
                       >
-                        Screen Off
+                        <Moon size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => onAction(window.omniApi.wakeScreen(devId))}
+                        aria-label="Wake phone screen"
                         title="Wake phone screen (Alt+Shift+O)"
                         style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                           background: 'transparent',
                           border: 0,
+                          width: 24,
+                          height: 24,
                           color: 'var(--muted)',
-                          fontSize: 11.5,
                           cursor: 'pointer',
-                          whiteSpace: 'nowrap',
                         }}
                       >
-                        Wake
+                        <Sun size={14} />
                       </button>
                     </>
                   )}

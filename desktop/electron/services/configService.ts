@@ -35,6 +35,7 @@ export function getDefaultConfig(): AppConfig {
     captureMode: 'pc-combined',
     previewLayout: 'corner',
     cameraRotation: 0,
+    onboardingCompleted: false,
     windowBounds: {
       width: 1180,
       height: 740,

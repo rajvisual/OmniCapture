@@ -37,6 +37,8 @@ export function App() {
   const [wifiIpError, setWifiIpError] = useState<string | null>(null)
   const [helpModalOpen, setHelpModalOpen] = useState(false)
   const [aboutModalOpen, setAboutModalOpen] = useState(false)
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
+  const [onboardingStep, setOnboardingStep] = useState(0)
   const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
     version: '3.0.0',
     isStore: false,
@@ -69,7 +71,13 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    window.omniApi.getConfig().then(setConfig)
+    window.omniApi.getConfig().then((cfg) => {
+      setConfig(cfg)
+      if (!cfg.onboardingCompleted) {
+        setOnboardingStep(0)
+        setOnboardingOpen(true)
+      }
+    })
     window.omniApi.getAppInfo().then(setAppInfo).catch(() => {})
     window.omniApi.getSessions().then(setSessions)
     window.omniApi.isMaximized().then(setIsMaximized)
@@ -468,10 +476,155 @@ export function App() {
               >
                 View Diagnostics
               </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setHelpModalOpen(false)
+                  setOnboardingStep(0)
+                  setOnboardingOpen(true)
+                }}
+              >
+                Demo tour
+              </button>
               <button type="button" className="btn" onClick={() => setHelpModalOpen(false)}>
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* FIRST-RUN DEMO TOUR MODAL */}
+      {onboardingOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(10, 11, 14, 0.78)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 85,
+          }}
+        >
+          <div
+            className="card"
+            style={{ width: 520, padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(() => {
+              const steps = [
+                {
+                  badge: 'STEP 1 OF 4 · CONNECT',
+                  title: 'Connect your Android phone',
+                  body: 'Turn on USB debugging in Android Developer options, plug in via USB, and approve the prompt. Prefer wireless? Use Wi-Fi ADB anytime.',
+                  tip: 'Tip: Click the ? button on the left rail anytime to watch the real mobile setup clip.',
+                },
+                {
+                  badge: 'STEP 2 OF 4 · VIRTUAL WEBCAM',
+                  title: 'Use your phone as a live webcam',
+                  body: 'Toggle "Live phone camera" On in the Capture sidebar to stream your Android camera into Zoom, Chrome, Edge, Brave, Google Meet, or OBS.',
+                  tip: 'Tip: It works independently — stay in any capture mode you want.',
+                },
+                {
+                  badge: 'STEP 3 OF 4 · STAGE CONTROLS',
+                  title: '5 capture modes & quick icon tools',
+                  body: 'Switch between PC screen, Phone screen, Camera only, or Corner/Split dual overlays. Use the stage icon bar for Fit, Grid, Mirror, Lock, Snapshot, and Rotate.',
+                  tip: 'Tip: Hover over any toolbar icon to see its name and shortcut.',
+                },
+                {
+                  badge: 'STEP 4 OF 4 · PRIVATE RECORDING',
+                  title: 'Record locally with Pause & Resume',
+                  body: 'Press Ctrl+R to start, pause, or stop MP4/MKV recordings. Every recording and snapshot stays 100% local on your PC in your Library.',
+                  tip: 'Tip: No OmniCapture account or cloud upload is ever required.',
+                },
+              ]
+              const cur = steps[onboardingStep] || steps[0]
+              const completeTour = () => {
+                setOnboardingOpen(false)
+                handleUpdateConfig({ onboardingCompleted: true })
+              }
+              return (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="cap" style={{ color: 'var(--accent)' }}>
+                      {cur.badge}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={completeTour}
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                    >
+                      Skip
+                    </button>
+                  </div>
+
+                  <div>
+                    <h3 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>{cur.title}</h3>
+                    <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.6 }}>
+                      {cur.body}
+                    </p>
+                  </div>
+
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'var(--selected)',
+                      border: '1px solid var(--banner-border)',
+                      fontSize: 12.5,
+                      color: 'var(--muted)',
+                    }}
+                  >
+                    {cur.tip}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {steps.map((_, idx) => (
+                        <span
+                          key={idx}
+                          style={{
+                            width: idx === onboardingStep ? 18 : 7,
+                            height: 7,
+                            borderRadius: 999,
+                            background: idx === onboardingStep ? 'var(--accent)' : 'var(--border)',
+                            transition: 'all 0.15s ease',
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {onboardingStep > 0 && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setOnboardingStep((s) => Math.max(0, s - 1))}
+                        >
+                          Back
+                        </button>
+                      )}
+                      {onboardingStep < steps.length - 1 ? (
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => setOnboardingStep((s) => Math.min(steps.length - 1, s + 1))}
+                        >
+                          Next
+                        </button>
+                      ) : (
+                        <button type="button" className="btn primary" onClick={completeTour}>
+                          Get started
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )
+            })()}
           </div>
         </div>
       )}

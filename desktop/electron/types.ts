@@ -44,6 +44,7 @@ export interface AppConfig {
   captureMode: CaptureModeId
   previewLayout: PreviewLayout
   cameraRotation?: 0 | 90 | 180 | 270
+  onboardingCompleted?: boolean
   windowBounds?: WindowBounds
   theme: ThemeMode
 }
