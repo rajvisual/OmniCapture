@@ -78,7 +78,9 @@
 
 ---
 
-## Quick Start
+## Quick Start & Setup Guide
+
+> **New Store user?** Follow the **[3-Step Setup Guide (FFmpeg, Android USB Debugging & Virtual Webcam)](docs/SETUP.md)**.
 
 **Prerequisites:** Windows 10/11 (64-bit), Android 11+ with USB debugging, and FFmpeg (`winget install Gyan.FFmpeg`).
 

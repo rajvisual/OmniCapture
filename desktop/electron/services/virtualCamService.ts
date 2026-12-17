@@ -334,6 +334,10 @@ export class VirtualCamService {
         stdin.write(Buffer.from(this.lastConfigPacket))
         this.configSent = true
       }
+      // Drop stale non-keyframe packets if FFmpeg's input pipe is backed up (>512 KB)
+      if (!pkt.isConfig && !pkt.isKeyFrame && stdin.writableLength > 512 * 1024) {
+        return
+      }
       stdin.write(Buffer.from(pkt.data))
       if (pkt.isConfig) {
         this.configSent = true
@@ -421,20 +425,22 @@ export class VirtualCamService {
       '-hide_banner',
       '-loglevel',
       'error',
-      '-probesize',
-      '262144',
-      '-analyzeduration',
-      '250000',
+      '-fflags',
+      'nobuffer',
       '-flags',
       'low_delay',
+      '-probesize',
+      '32768',
+      '-analyzeduration',
+      '0',
       '-f',
       'h264',
       '-i',
       'pipe:0',
       '-vf',
       `${rotFilter}scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black`,
-      '-r',
-      '30',
+      '-vsync',
+      '0',
       '-pix_fmt',
       'nv12',
       '-flush_packets',
@@ -455,20 +461,22 @@ export class VirtualCamService {
     this.ffProc = ff
     this.configSent = false
 
-    // Buffer to exact 1,382,400-byte NV12 frame boundaries so feeder never sees partial frames
+    // Buffer to exact 1,382,400-byte NV12 frame boundaries and always forward only the newest frame
     let frameBuf: Buffer = Buffer.alloc(0)
     ff.stdout?.on('data', (chunk: Buffer) => {
       if (this.ffProc !== ff || !this.enabled) return
       frameBuf = frameBuf.length === 0 ? chunk : Buffer.concat([frameBuf, chunk])
-      while (frameBuf.length >= FRAME_BYTES) {
-        const frame = frameBuf.subarray(0, FRAME_BYTES)
-        frameBuf = frameBuf.subarray(FRAME_BYTES)
+      if (frameBuf.length >= FRAME_BYTES) {
+        const completeCount = Math.floor(frameBuf.length / FRAME_BYTES)
+        const latestStart = (completeCount - 1) * FRAME_BYTES
+        const frame = frameBuf.subarray(latestStart, latestStart + FRAME_BYTES)
+        frameBuf = frameBuf.subarray(completeCount * FRAME_BYTES)
         if (!this.liveFrameActive) {
           this.liveFrameActive = true
           this.stopStandbyLoop()
         }
         const fStdin = this.feederProc?.stdin
-        if (fStdin && !fStdin.destroyed && fStdin.writable && fStdin.writableLength <= FRAME_BYTES * 2) {
+        if (fStdin && !fStdin.destroyed && fStdin.writable && fStdin.writableLength < FRAME_BYTES) {
           try {
             fStdin.write(frame)
           } catch {
