@@ -32,19 +32,15 @@
 
 ## Visual Showcase — `v3.0.6` (Revision 20)
 
-| Capture Studio (Dark · PC & Phone Modes) | Recording Library (R19 List & Grid) |
+| Capture Studio (Expanded · Dark) | Collapsed Capture Stage (`Ctrl+B` · R20) |
 | :---: | :---: |
-| <img src="assets/screenshots/desktop-capture-dark.png" width="480" alt="OmniCapture Studio v3.0.6 Capture Studio" /> | <img src="assets/screenshots/desktop-library.png" width="480" alt="OmniCapture Studio v3.0.6 Recording Library" /> |
-| **Capture Studio** — Collapsible left sidebar (`Ctrl+B` moves controls into the header), Live Phone Virtual Webcam toggle, Highlight Cursor, audio meter, and icon stage toolbar. | **Recording Library** — Checkbox-free Windows-style multi-select, inline List/Grid preview, double-click full player, paired playback, and `1920×720` side-by-side export. |
+| <img src="assets/screenshots/desktop-capture-dark.png" width="480" alt="OmniCapture Studio v3.0.6 Capture Studio" /> | <img src="assets/screenshots/desktop-capture-collapsed.png" width="480" alt="OmniCapture Studio v3.0.6 Collapsed Sidebar" /> |
+| **Capture Studio** — Live Phone Virtual Webcam toggle, Highlight Cursor, audio meter, recording quality presets, and icon stage toolbar. | **Collapsed Sidebar (R20)** — Pressing `Ctrl+B` unmounts the sidebar (`0 px`) and moves recording controls into the header for maximum preview space. |
 
-| Modal Settings — General & Themes | Modal Settings — Hardware Diagnostics |
+| Recording Library (R19 List & Grid) | 9-Section Settings Modal (Themes & Diagnostics) |
 | :---: | :---: |
-| <img src="assets/screenshots/desktop-settings-general.png" width="480" alt="OmniCapture Studio v3.0.6 Settings Modal" /> | <img src="assets/screenshots/desktop-settings-diagnostics.png" width="480" alt="OmniCapture Studio v3.0.6 Hardware Diagnostics" /> |
-| **9-Section Settings Modal** — General, Profiles, Camera, Recording, Audio, Devices, Performance, Shortcuts, and Diagnostics with Light, Dark, and System themes. | **Diagnostics & Activity Log** — Live ADB version, automatic GPU encoder probe (`MediaFoundation`), Camera2 sensor enumeration, and real-time engine trace. |
-
-| Phone Screen + Camera Dual Mode (Light) | PC Screen + Mobile Camera Composite |
-| :---: | :---: |
-| <img src="assets/screenshots/desktop-dual-light.png" width="480" alt="OmniCapture Phone Screen and Camera Dual Mode" /> | <img src="assets/screenshots/desktop-pc-composite.png" width="480" alt="OmniCapture PC Screen and Mobile Camera Composite" /> |
+| <img src="assets/screenshots/desktop-library.png" width="480" alt="OmniCapture Studio v3.0.6 Recording Library" /> | <img src="assets/screenshots/desktop-settings-general.png" width="480" alt="OmniCapture Studio v3.0.6 Settings Modal" /> |
+| **Recording Library** — Checkbox-free Windows-style multi-select, inline List/Grid preview, double-click full player, paired playback, and `1920×720` side-by-side export. | **Modal Settings (`Ctrl+,`)** — General, Profiles, Camera, Recording, Audio, Devices, Performance, Shortcuts, and Diagnostics with Light, Dark, and System themes. |
 
 <details>
 <summary><b>Version 1 — Terminal / CLI Screenshots (classic-cli)</b></summary>
