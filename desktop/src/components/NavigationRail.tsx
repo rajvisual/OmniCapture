@@ -1,6 +1,6 @@
 import React from 'react'
 import { NavTab } from '../types'
-import { CaptureRailIcon, HelpRailIcon, LibraryRailIcon, SettingsRailIcon } from './FigmaIcons'
+import { CaptureRailIcon, HelpRailIcon, LibraryRailIcon } from './FigmaIcons'
 
 interface NavigationRailProps {
   activeTab: NavTab
@@ -20,7 +20,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           type="button"
           className="rail-btn"
           aria-label="Capture"
-          title="Capture"
+          title="Capture (1)" aria-keyshortcuts="1"
           aria-current={activeTab === 'capture' ? 'page' : undefined}
           onClick={() => onSelectTab('capture')}
         >
@@ -32,8 +32,8 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         <button
           type="button"
           className="rail-btn"
-          aria-label="Library"
-          title="Recording Library"
+          aria-label="Library" data-tour="library"
+          title="Recording Library (2)" aria-keyshortcuts="2"
           aria-current={activeTab === 'library' ? 'page' : undefined}
           onClick={() => onSelectTab('library')}
         >
@@ -42,25 +42,13 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          className="rail-btn"
-          aria-label="Settings"
-          title="Settings"
-          aria-current={activeTab === 'settings' ? 'page' : undefined}
-          onClick={() => onSelectTab('settings')}
-        >
-          <span className="rail-pill">
-            <SettingsRailIcon active={activeTab === 'settings'} />
-          </span>
-        </button>
       </div>
 
       <button
         type="button"
         className="rail-btn"
         aria-label="Phone connection help"
-        title="Connection help & shortcuts"
+        title="Connection guide and demo tour" data-tour="help"
         onClick={onOpenHelp}
         style={{ height: 36 }}
       >

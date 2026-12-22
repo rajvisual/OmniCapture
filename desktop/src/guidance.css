@@ -1,0 +1,59 @@
+dialog:is(.connection,.walkthrough) {
+  -webkit-app-region:no-drag;
+  padding:0;border:none;max-width:none;max-height:none;
+  font:inherit;font-size:13px;color:var(--text);background:var(--surface)
+}
+.connection::backdrop {background:rgb(4 6 14 / 60%)}
+.connection,.tour-panel {border-radius:16px;box-shadow:0 20px 70px #0005,0 0 0 1px var(--border)}
+.connection {width:min(746px,94vw);margin:auto;max-height:94vh!important;overflow:auto}
+.connection header,.tour-panel header,.connection footer,.tour-panel footer,.guide-state,.guide-state>span,.guide-actions {
+  display:flex;align-items:center;gap:10px
+}
+.connection header {padding:19px 23px}
+.guide-symbol {display:grid;place-items:center;background:var(--selected);color:var(--accent);width:36px;height:36px;border-radius:10px;flex:none}
+.connection h2,.tour-panel h2,.connection h3 {font-size:20px;line-height:1.25;font-weight:600;letter-spacing:-.025em;margin:0}
+.guide-link {background:none;border:0;color:var(--muted);font:inherit;font-weight:500;padding:6px 8px;cursor:pointer;border-radius:7px;display:flex;align-items:center}
+.guide-link:hover,.guide-layout nav button:hover {background:var(--raised-hover);color:var(--text)}
+.connection header button,.tour-panel header button,.tour-panel footer .primary {margin-left:auto}
+.guide-state {justify-content:space-between;padding:10px 22px;background:var(--sidebar-card);border-block:1px solid var(--border)}
+.guide-state i {border-radius:50%;width:8px;height:8px;background:var(--muted)}
+.guide-state i.online {background:#23b77b}
+.guide-state small {color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.guide-layout {display:grid;grid-template-columns:213px 1fr;min-height:308px}
+.guide-layout nav {padding:17px 12px;background:var(--sidebar);border-right:1px solid var(--border)}
+.guide-layout nav button {display:flex;align-items:center;gap:11px;padding:0 11px;height:40px;width:100%;border:0;background:none;color:var(--muted);border-radius:8px;cursor:pointer;text-align:left;font-weight:500}
+.guide-layout nav b {width:21px;height:21px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;font-weight:500;font-size:12px}
+.guide-layout nav button[aria-current] {color:var(--text);background:var(--selected)}
+.guide-layout nav button[aria-current] b {background:var(--primary-button);color:white;border-color:transparent}
+.guide-layout nav hr {margin:10px 6px;border:0;border-top:1px solid var(--border)}
+.guide-layout nav svg {margin:0 2px}
+.guide-content {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px;padding:22px 30px;min-width:0}
+.guide-content>small {color:var(--accent);font-weight:600;font-size:12px}
+.guide-content p,.tour-panel p {margin:0;font-size:14px;line-height:1.55;color:var(--text)}
+.guide-content aside {background:var(--sidebar-card);border-radius:9px;padding:12px 15px;color:var(--muted);line-height:1.55;width:100%}
+.guide-content video {width:100%;aspect-ratio:16/9;border-radius:10px;background:black}
+.guide-success {color:#22ae73}
+.connection footer {border-top:1px solid var(--border);padding:14px 22px}
+.connection footer .guide-link {margin-right:auto}
+.connection footer .primary,.tour-panel footer .primary {min-width:86px}
+dialog.walkthrough {position:fixed;inset:0;width:100vw;height:100vh;margin:0;background:transparent;overflow:hidden}
+.walkthrough::backdrop {background:transparent}
+.tour-ring {position:absolute;border-radius:11px;box-shadow:0 0 0 2px #9486ff,0 0 0 9999px rgb(5 6 14 / 69%);pointer-events:none}
+.walkthrough:has(.tour-ring[hidden]) {background:rgb(5 6 14 / 69%)}
+.tour-panel {position:absolute;width:min(364px,92vw);padding:20px;background:var(--surface);max-height:94vh;overflow:auto}
+.tour-panel header {font-weight:500;color:var(--muted)}
+.tour-track {display:flex;gap:4px;margin:15px 0 19px}
+.tour-track i {height:4px;flex:1;border-radius:3px;background:var(--border)}
+.tour-track .lit {background:var(--accent)}
+.tour-panel p {margin-top:8px;color:var(--muted)}
+.tour-hint {margin:15px 0 19px;padding:10px 12px;background:var(--sidebar-card);border-radius:8px;font-size:12px}
+.tour-panel footer {gap:6px}
+.tour-panel footer .guide-link {color:var(--accent)}
+@media (prefers-reduced-motion:no-preference) {
+  .connection[open],.walkthrough[open] .tour-panel {animation:guide-enter .16s ease-out}
+  @keyframes guide-enter {from {opacity:0;transform:translateY(5px)}}
+}
+
+.guide-content aside {white-space:pre-line}
+.tour-preview {height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;color:#c4c5d1;background:radial-gradient(ellipse at center,#25213e,#0c0c15 78%)}
+.tour-preview svg {width:36px;height:36px}

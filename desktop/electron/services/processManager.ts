@@ -1,3 +1,4 @@
+import {startDesktop} from './studio'
 import { ChildProcess, spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -12,6 +13,7 @@ import {
 import { AdbService } from './adbService'
 import { ResolvedBinaries, runQuiet } from './binaries'
 import { FfmpegService } from './ffmpegService'
+import type { PhoneAudio } from './phoneAudio'
 import type { ScrcpyStreamService } from './scrcpyStreamService'
 
 interface ManagedProcess {
@@ -120,9 +122,10 @@ export class ProcessManager {
       args.push('--video-source=camera')
       const facing = opts.cameraFacing || 'back'
       args.push(`--camera-facing=${facing}`)
-      const camSize = opts.cameraSize === '1920x1080' ? '1600x1200' : opts.cameraSize
-      if (camSize) args.push(`--camera-size=${camSize}`)
-      if (opts.cameraFps) args.push(`--camera-fps=${Math.min(opts.cameraFps, 30)}`)
+      const camSize = opts.cameraSize
+      if (camSize === '1536x864') args.push('--camera-size=1600x1200', '--crop=1536:864:32:168')
+      else if (camSize) args.push(`--camera-size=${camSize}`)
+      if (opts.cameraFps) args.push(`--camera-fps=${Math.min(opts.cameraFps, 60)}`)
 
       const audioSrc = opts.audioSource
       if (audioSrc && audioSrc !== 'none') {
@@ -141,7 +144,7 @@ export class ProcessManager {
     } else {
       if (opts.audioSource && opts.audioSource !== 'none' && opts.recordFile) {
         args.push(`--audio-source=${opts.audioSource}`)
-      } else if (!opts.recordFile) {
+      } else {
         args.push('--no-audio')
       }
     }
@@ -165,9 +168,7 @@ export class ProcessManager {
     if (!isCamera && opts.maxFps) {
       args.push(`--max-fps=${opts.maxFps}`)
     }
-    if (opts.bitRate) {
-      args.push(`--video-bit-rate=${opts.bitRate}`)
-    }
+    if (opts.bitRate) args.push('--video-bit-rate=' + opts.bitRate)
 
     const title =
       opts.windowTitle ||
@@ -198,7 +199,7 @@ export class ProcessManager {
       kind,
       title,
       startedAt: Date.now(),
-      canPause: processes.some((p) => Boolean(p.pause && p.resume)),
+      canPause: processes.every((p) => Boolean(p.pause && p.resume)),
       deviceId,
       outputFiles,
       status: 'running',
@@ -209,7 +210,9 @@ export class ProcessManager {
     this.notifySessions()
 
     let remaining = processes.length
+    let failed = false
     for (const item of processes) {
+      let pcStats = ''
       item.proc.stdout?.on('data', (chunk: Buffer) => {
         const raw = chunk.toString('utf-8')
         for (const line of raw.split(/\r?\n/)) {
@@ -226,23 +229,36 @@ export class ProcessManager {
       item.proc.stderr?.on('data', (chunk: Buffer) => {
         const text = chunk.toString('utf-8').trim()
         if (text) {
+          if (item.kind === 'ffmpeg' && !item.gracefulStop) {
+            const progress = text.split(/[\r\n]+/).find(line => /^frame=\s*\d+/.test(line))
+            if (progress) {
+              pcStats = progress
+              if (progress === text) return
+            }
+          }
           const isErr = /error|failed|exception|camera_in_use/i.test(text)
           this.log(isErr ? 'error' : 'info', item.kind, text)
         }
       })
-      item.proc.on('exit', (code) => {
+      item.proc.once('close', (code) => {
+        if (pcStats) this.log('info', 'pc-rec', 'PC capture summary · ' + pcStats)
+        if (code !== 0) failed = true
         remaining -= 1
+        if (remaining > 0 && info.outputFiles.length && info.status !== 'stopping') {
+          this.log('error', 'recorder', 'A recording source disconnected. Stopping the paired recording.')
+          void this.stopSession(id)
+        }
         if (remaining <= 0) {
           const hadSession = this.sessions.delete(id)
           this.notifySessions()
-          const okExit = code === 0 || code === null
+          const okExit = !failed
           this.log(
             okExit ? 'success' : 'warn',
             'session',
             `${title} finished (exit code ${code ?? 0}).`
           )
-          if (hadSession && info.outputFiles.length > 0) {
-            const hasNonEmptyFile = info.outputFiles.some((f) => {
+          if (hadSession && info.status !== 'stopping' && info.outputFiles.length > 0) {
+            const hasNonEmptyFile = !failed && info.outputFiles.every((f) => {
               try {
                 return fs.existsSync(f) && fs.statSync(f).size > 0
               } catch {
@@ -309,12 +325,12 @@ export class ProcessManager {
 
     const args = this.buildScrcpyArgs('camera', {
       ...opts,
+      bitRate: opts.bitRate ?? (cfg.cameraMbps ?? 16) + 'M',
       deviceId: check.deviceId,
       cameraFacing: facing,
       cameraFps: opts.cameraFps,
       cameraSize: opts.cameraSize ?? (cfg.defaultCameraSize || undefined),
       audioSource: opts.audioSource === undefined ? (cfg.captureMicInCamera ? 'mic' : 'none') : opts.audioSource,
-      bitRate: opts.bitRate ?? cfg.videoBitRate,
     })
 
     this.log('info', 'scrcpy', `Launching Stealth ${facing.toUpperCase()} Camera for ${check.deviceId}`)
@@ -347,6 +363,15 @@ export class ProcessManager {
     return src
   }
 
+  private liveScreenAudio(opts: LaunchOptions, cfg: AppConfig, sdk: string): PhoneAudio | undefined {
+    const src = this.resolvePhoneAudioSource(opts.audioSource, cfg.captureAudioInScreenRecord, sdk)
+    if (src === 'playback' || src === 'output' || src === 'mic') return src
+    if (cfg.captureAudioInScreenRecord && opts.audioSource !== 'none') {
+      this.log('warn', 'recorder', 'Phone audio unavailable. Device playback requires Android 11 or newer.')
+    }
+    return undefined
+  }
+
   async launchRecordScreen(opts: LaunchOptions, cfg: AppConfig): Promise<ActionResult<ActiveSessionInfo>> {
     const check = await this.adb.preflightCheck(opts.deviceId)
     if (check.status !== 'DEVICE CONNECTED' || !check.deviceId) {
@@ -359,9 +384,10 @@ export class ProcessManager {
 
     if (this.ffmpeg.isAvailable() && this.streamSvc?.hasActiveStream('screen', check.deviceId)) {
       const rec = this.streamSvc.startStreamRecording('screen', check.deviceId, {
+        cfg,
         outputPath: filePath,
         format: fmt,
-        fps: opts.maxFps ?? cfg.maxFps,
+        audio: await this.streamSvc.prepareAudio('screen', check.deviceId, this.liveScreenAudio(opts, cfg, check.properties.sdkVersion)),
       })
       if (rec.ok && rec.proc && rec.stop) {
         this.log('info', 'recorder', `Recording Live Mobile Screen -> ${path.basename(filePath)}`)
@@ -375,6 +401,7 @@ export class ProcessManager {
         )
         return { ok: true, message: `Recording mobile screen to ${path.basename(filePath)}.`, data: info }
       }
+      return { ok: false, message: rec.message }
     }
 
     const audioSource = this.resolvePhoneAudioSource(
@@ -429,13 +456,12 @@ export class ProcessManager {
 
     if (this.ffmpeg.isAvailable() && this.streamSvc?.hasActiveStream('camera', check.deviceId)) {
       const useMic = opts.audioSource === undefined ? cfg.captureMicInCamera : opts.audioSource === 'mic'
-      const audioDevice = useMic ? await this.ffmpeg.detectDefaultAudioInput() : null
       const rec = this.streamSvc.startStreamRecording('camera', check.deviceId, {
+        cfg,
         outputPath: filePath,
         format: fmt,
-        fps: opts.cameraFps ?? cfg.defaultCameraFps,
         rotationDeg: opts.cameraRotation ?? cfg.cameraRotation,
-        audioDevice,
+        audio: await this.streamSvc.prepareAudio('camera', check.deviceId, useMic ? 'mic' : undefined),
       })
       if (rec.ok && rec.proc && rec.stop) {
         this.log('info', 'recorder', `Recording Live ${facing.toUpperCase()} Camera -> ${path.basename(filePath)}`)
@@ -449,6 +475,7 @@ export class ProcessManager {
         )
         return { ok: true, message: `Recording mobile camera to ${path.basename(filePath)}.`, data: info }
       }
+      return { ok: false, message: rec.message }
     }
 
     await this.adb.wakeScreen(check.deviceId)
@@ -456,6 +483,7 @@ export class ProcessManager {
 
     const args = this.buildScrcpyArgs('record_camera', {
       ...opts,
+      bitRate: opts.bitRate ?? (cfg.cameraMbps ?? 16) + 'M',
       deviceId: check.deviceId,
       cameraFacing: facing,
       cameraFps: opts.cameraFps ?? cfg.defaultCameraFps,
@@ -465,7 +493,6 @@ export class ProcessManager {
       recordFormat: fmt,
       noWindow: true,
       audioSource: opts.audioSource === undefined ? (cfg.captureMicInCamera ? 'mic' : 'none') : opts.audioSource,
-      bitRate: opts.bitRate ?? cfg.videoBitRate,
       maxFps: opts.maxFps ?? cfg.maxFps,
       windowTitle: `OmniCapture - Recording ${facing.toUpperCase()} Camera`,
     })
@@ -504,6 +531,7 @@ export class ProcessManager {
     })
     const camArgs = this.buildScrcpyArgs('camera', {
       ...opts,
+      bitRate: opts.bitRate ?? (cfg.cameraMbps ?? 16) + 'M',
       deviceId: check.deviceId,
       cameraFacing: facing,
       cameraFps: opts.cameraFps ?? cfg.defaultCameraFps,
@@ -544,19 +572,19 @@ export class ProcessManager {
     const pcFile = path.join(cfg.recordingsDir, `REC_PC_SCREEN_${this.formatTimestamp()}.${fmt}`)
     const pcFps = opts.pcFps ?? cfg.defaultPcFps
     const audioDevice = cfg.capturePcMicInRecord ? await this.ffmpeg.detectDefaultAudioInput() : null
+    if (cfg.capturePcMicInRecord && !audioDevice) {
+      return { ok: false, message: 'Default Windows mic unavailable. Check the input or turn off PC microphone.' }
+    }
 
-    const ffmpegArgs = await this.ffmpeg.buildDesktopRecordArgs(pcFile, pcFps, true, audioDevice)
+    const ffmpegArgs = await this.ffmpeg.buildDesktopRecordArgs(pcFile, pcFps, true, audioDevice, cfg.pcMbps, cfg)
     const ffmpegExe = this.ffmpeg.getPath()!
 
     this.log(
       'info',
       'pc-rec',
-      `Recording PC Screen (${pcFps}fps${audioDevice ? ` + Mic: ${audioDevice}` : ''}) -> ${path.basename(pcFile)}`
+      `Recording PC Screen (${pcFps}fps${audioDevice ? ' + Windows mic' : ''}) -> ${path.basename(pcFile)}`
     )
-    const ffProc = spawn(ffmpegExe, ffmpegArgs, {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    const ffProc = await startDesktop(ffmpegExe,ffmpegArgs,this.bins.binDir,msg=>this.log('error','recorder',msg))
 
     const info = this.registerSession(
       'record_pc',
@@ -588,15 +616,24 @@ export class ProcessManager {
       this.streamSvc?.hasActiveStream('screen', check.deviceId) &&
       this.streamSvc?.hasActiveStream('camera', check.deviceId)
     ) {
+      const [screenAudio, cameraAudio] = await Promise.all([
+        this.streamSvc.prepareAudio('screen', check.deviceId, this.liveScreenAudio(opts, cfg, check.properties.sdkVersion)),
+        this.streamSvc.prepareAudio('camera', check.deviceId, cfg.captureMicInCamera ? 'mic' : undefined),
+      ])
+      const startMs = performance.now()
       const recScreen = this.streamSvc.startStreamRecording('screen', check.deviceId, {
+        cfg,
         outputPath: screenFile,
+        startMs,
         format: fmt,
-        fps: opts.maxFps ?? cfg.maxFps,
+        audio: screenAudio,
       })
       const recCam = this.streamSvc.startStreamRecording('camera', check.deviceId, {
+        cfg,
         outputPath: camFile,
+        startMs,
+        audio: cameraAudio,
         format: fmt,
-        fps: opts.cameraFps ?? cfg.defaultCameraFps,
         rotationDeg: opts.cameraRotation ?? cfg.cameraRotation,
       })
       if (recScreen.ok && recScreen.proc && recScreen.stop && recCam.ok && recCam.proc && recCam.stop) {
@@ -616,6 +653,7 @@ export class ProcessManager {
       }
       await recScreen.stop?.()
       await recCam.stop?.()
+      return { ok: false, message: !recScreen.ok ? recScreen.message : recCam.message }
     }
 
     await this.adb.wakeScreen(check.deviceId)
@@ -641,20 +679,20 @@ export class ProcessManager {
 
     const camArgs = this.buildScrcpyArgs('record_camera', {
       ...opts,
+      bitRate: opts.bitRate ?? (cfg.cameraMbps ?? 16) + 'M',
       deviceId: check.deviceId,
       cameraFacing: facing,
       cameraFps: opts.cameraFps ?? cfg.defaultCameraFps,
-      cameraSize: '1280x720',
+      cameraSize: opts.cameraSize || cfg.defaultCameraSize || '1280x720',
       recordFile: camFile,
       recordFormat: fmt,
       noWindow: true,
-      audioSource: 'none',
+      audioSource: cfg.captureMicInCamera ? 'mic' : 'none',
       windowTitle: `OmniCapture - ${facing.toUpperCase()} Camera (Dual Record)`,
     })
 
     this.log('info', 'recorder', `Recording Phone Screen + ${facing.toUpperCase()} Camera`)
     const p1 = this.spawnScrcpy(screenArgs)
-    await new Promise((r) => setTimeout(r, 1100))
     const p2 = this.spawnScrcpy(camArgs)
 
     const info = this.registerSession(
@@ -694,24 +732,24 @@ export class ProcessManager {
 
     const pcFps = opts.pcFps ?? cfg.defaultPcFps
     const audioDevice = cfg.capturePcMicInRecord ? await this.ffmpeg.detectDefaultAudioInput() : null
-    const ffmpegArgs = await this.ffmpeg.buildDesktopRecordArgs(pcFile, pcFps, true, audioDevice)
+    if (cfg.capturePcMicInRecord && !audioDevice) {
+      return { ok: false, message: 'Default Windows mic unavailable. Check the input or turn off PC microphone.' }
+    }
+    const ffmpegArgs = await this.ffmpeg.buildDesktopRecordArgs(pcFile, pcFps, true, audioDevice, cfg.pcMbps, cfg)
     const ffmpegExe = this.ffmpeg.getPath()!
 
     if (this.streamSvc?.hasActiveStream('camera', check.deviceId)) {
       const useCamMic = opts.audioSource === undefined ? cfg.captureMicInCamera : opts.audioSource === 'mic'
-      const camAudio = useCamMic && !audioDevice ? await this.ffmpeg.detectDefaultAudioInput() : null
       const recCam = this.streamSvc.startStreamRecording('camera', check.deviceId, {
+        cfg,
         outputPath: camFile,
         format: fmt,
         rotationDeg: opts.cameraRotation ?? cfg.cameraRotation,
-        audioDevice: camAudio,
+        audio: await this.streamSvc.prepareAudio('camera', check.deviceId, useCamMic ? 'mic' : undefined),
       })
       if (recCam.ok && recCam.proc && recCam.stop) {
         this.log('info', 'dual-rec', `Starting Live Dual Recording: PC (${pcFps}fps) + Mobile ${facing} Camera`)
-        const ffProc = spawn(ffmpegExe, ffmpegArgs, {
-          windowsHide: true,
-          stdio: ['pipe', 'pipe', 'pipe'],
-        })
+        const ffProc = await startDesktop(ffmpegExe,ffmpegArgs,this.bins.binDir,msg=>this.log('error','recorder',msg))
         const info = this.registerSession(
           'dual_record',
           'Dual Recording (PC Screen + Mobile Camera)',
@@ -725,6 +763,7 @@ export class ProcessManager {
         )
         return { ok: true, message: 'Dual simultaneous recording started.', data: info }
       }
+      return { ok: false, message: recCam.message }
     }
 
     await this.adb.wakeScreen(check.deviceId)
@@ -732,6 +771,7 @@ export class ProcessManager {
 
     const camArgs = this.buildScrcpyArgs('record_camera', {
       ...opts,
+      bitRate: opts.bitRate ?? (cfg.cameraMbps ?? 16) + 'M',
       deviceId: check.deviceId,
       cameraFacing: facing,
       cameraFps: opts.cameraFps ?? cfg.defaultCameraFps,
@@ -744,10 +784,7 @@ export class ProcessManager {
     })
 
     this.log('info', 'dual-rec', `Starting Dual Recording: PC (${pcFps}fps) + Mobile ${facing} Camera`)
-    const ffProc = spawn(ffmpegExe, ffmpegArgs, {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    const ffProc = await startDesktop(ffmpegExe,ffmpegArgs,this.bins.binDir,msg=>this.log('error','recorder',msg))
     const camProc = this.spawnScrcpy(camArgs)
 
     const info = this.registerSession(
@@ -800,6 +837,7 @@ export class ProcessManager {
       return { ok: false, message: 'Session already stopped.' }
     }
 
+    if (managed.info.status === 'stopping') return { ok: false, message: 'Already stopping.' }
     managed.info.status = 'stopping'
     this.notifySessions()
 
@@ -866,7 +904,8 @@ export class ProcessManager {
 
     const wasRecording =
       managed.info.outputFiles.length > 0 &&
-      managed.info.outputFiles.some((f) => {
+      managed.processes.every(p => p.kind !== 'ffmpeg' || p.proc.exitCode === 0) &&
+      managed.info.outputFiles.every((f) => {
         try {
           return fs.existsSync(f) && fs.statSync(f).size > 0
         } catch {
@@ -878,6 +917,9 @@ export class ProcessManager {
     this.notifySessions()
     if (wasRecording) {
       this.onRecordingFinished?.({ ...managed.info })
+    }
+    if (managed.info.outputFiles.length && !wasRecording) {
+      return { ok: false, message: 'Recording incomplete. Check Library and Diagnostics before retrying.' }
     }
     return { ok: true, message: `${managed.info.title} stopped.` }
   }

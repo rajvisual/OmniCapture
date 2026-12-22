@@ -5,6 +5,54 @@ All notable changes to the **OmniCapture** project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.2 Revision 12] - 2026-12-21
+
+- Removed Liquid Glass and its transparency slider. Former Glass profiles open in Light.
+
+## [3.0.2 Revision 10] - 2026-12-21
+
+- Added Liquid Glass under Appearance. Removed the teleprompter and its shortcut. Kept cursor highlighting.
+
+## [3.0.2 Revision 9] - 2026-12-21
+
+- Added device-based calibration, Camera2 manual controls, camera filters, noise suppression, Windows playback tracks, audio timing, teleprompter and cursor highlighting.
+
+## [3.0.2 Revision 8] - 2026-12-21
+
+- Show Select all only during selection. Added Library shortcuts and Ctrl+Shift+P for supported recording pause and resume.
+
+## [3.0.2 Revision 7] - 2026-12-21
+
+- Simplified the Capture sidebar. Show the timer during recording and clarify paused and saving states.
+
+## [3.0.2 Revision 6] - 2026-12-21
+
+- Added 16:9 Wide and full 4:3 camera modes, improved camera fallback and changed virtual webcam scaling to Lanczos.
+
+## [3.0.2 Revision 5] - 2026-12-20
+
+- Library now switches between browsing and selection actions in one horizontal toolbar. Source filters stay on the left.
+- Improved range and keyboard selection. Removed the title bar webcam button. Control the feed in Capture.
+
+## [3.0.2 Revision 4] - 2026-12-20
+
+- Moved recording controls to the Capture sidebar and library tools to the Library sidebar. Removed the persistent Library preview and duplicate folder controls.
+- Added safe multi-file copy, move and recycle actions with selection shortcuts.
+- Added recording quality presets, per-source bitrate and fps controls, camera settings and a strict startup check. See [Antigravity handoff](docs/ANTIGRAVITY_HANDOFF.md).
+
+## [3.0.2] - 2026-12-20 (local Windows Revision 3)
+
+### Fixed
+- Restarting the virtual webcam retains decoder configuration, waits for fresh frames and reports live status across tabs.
+- PC recording uses the Windows default microphone and opens audio first to prevent repeated screen capture stalls. Windows executable properties now report the app version.
+- Desktop phone recordings preserve source timing across variable frame rates and pauses. Start and resume wait for fresh H.264 reference frames.
+- Camera capture tries the selected size and fps before a visible fallback. Phone audio sources initialize before the recording clock starts.
+- Library previews distinguish file duration from loading estimates. Changing tabs during recording keeps the capture session mounted.
+
+### Added
+- Paired playback and side-by-side MP4 export, stream details, integrity checks, PC mic test, recording diagnostics and nine regression tests.
+- See the [Antigravity handoff](docs/ANTIGRAVITY_HANDOFF.md) for measured USB results, changed files, limitations and rollback.
+
 ## [3.0.0] - 2026-12-15
 
 ### Added

@@ -1,3 +1,6 @@
+import {cameraProfile,imageFilters} from './services/studio'
+import {cursorHalo} from './services/studioWindows'
+import { mergePair, probeRecording, verifyRecording } from './services/mediaInfo'
 import fs from 'fs'
 import {
   app,
@@ -119,6 +122,7 @@ function createWindow(iconPath: string | null, configSvc: ConfigService) {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   mainWindow.on('close', () => {
+    cursorHalo(false)
     if (!mainWindow || mainWindow.isDestroyed()) return
     const maximized = mainWindow.isMaximized()
     const bounds = maximized ? mainWindow.getNormalBounds() : mainWindow.getBounds()
@@ -190,7 +194,10 @@ app.whenReady().then(() => {
     ) {
       return new Response('Forbidden', { status: 403 })
     }
-    return net.fetch(pathToFileURL(path.resolve(filePath)).toString())
+    const range = request.headers.get('range')
+    return net.fetch(pathToFileURL(path.resolve(filePath)).toString(), {
+      headers: range ? { Range: range } : undefined,
+    })
   })
 
   const adbSvc = new AdbService(bins)
@@ -198,11 +205,13 @@ app.whenReady().then(() => {
   const recordingsSvc = new RecordingsService()
 
   const emitSessions = (sessions: ActiveSessionInfo[]) => {
-    mainWindow?.webContents.send('session:update', sessions)
+    cursorHalo(Boolean(mainWindow && !mainWindow.isDestroyed() && configSvc.get().cursorHalo && sessions.some(s=>
+      s.status==='running' && (s.kind==='record_pc'||s.kind==='dual_record'))))
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('session:update', sessions)
     updateTrayMenu(sessions)
   }
   const emitLog = (entry: LogEntry) => {
-    mainWindow?.webContents.send('log:entry', entry)
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('log:entry', entry)
   }
 
   const showSavedNotification = (session: ActiveSessionInfo) => {
@@ -287,7 +296,9 @@ app.whenReady().then(() => {
     showSavedNotification
   )
 
-  virtualCamSvc = new VirtualCamService(bins, emitLog)
+  virtualCamSvc = new VirtualCamService(bins, emitLog, status => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vcam:changed', status)
+  })
   virtualCamSvc.setCameraRotation(configSvc.get().cameraRotation ?? 0)
   if (!process.env.OMNI_SMOKE_SCREENSHOT) {
     virtualCamSvc.ensureRegistered()
@@ -318,7 +329,7 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('vcam:register-system', () => virtualCamSvc!.registerSystemWide())
   ipcMain.handle('vcam:set-rotation', (_e, deg: 0 | 90 | 180 | 270) =>
-    virtualCamSvc!.setCameraRotation(deg, (streamId) => streamService?.replayStream(streamId))
+    virtualCamSvc!.setCameraRotation(deg)
   )
 
   // In-app direct H.264 stream IPC (zero floating windows)
@@ -336,7 +347,13 @@ app.whenReady().then(() => {
         maxFps?: number
         screenOff?: boolean
       }
-    ) => streamService!.startStream(kind, opts)
+    ) => {
+      const cfg = configSvc.get()
+      if(kind==='camera' && virtualCamSvc)virtualCamSvc.effects=imageFilters(cfg)
+      return streamService!.startStream(kind, {
+        ...opts, manual:cfg.cameraManual, bitrateMbps: kind === 'camera' ? cfg.cameraMbps : parseInt(cfg.videoBitRate, 10),
+      })
+    }
   )
   ipcMain.handle('stream:replay', (_e, streamId: string) => streamService!.replayStream(streamId))
   ipcMain.handle('stream:stop', (_e, streamId: string) => streamService!.stopStream(streamId))
@@ -353,6 +370,11 @@ app.whenReady().then(() => {
   ipcMain.handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
 
   // Config
+  ipcMain.handle('studio:camera',async (_e,front:boolean)=>{
+    const check=await adbSvc.preflightCheck()
+    if(!check.deviceId || check.status!=='DEVICE CONNECTED') throw Error('Connect and authorize a phone first.')
+    return {device:check.deviceId,caps:await cameraProfile(bins,check.deviceId,Boolean(front))}
+  })
   ipcMain.handle('config:get', () => configSvc.get())
   ipcMain.handle('config:update', (_e, partial: Partial<AppConfig>) => configSvc.update(partial))
   ipcMain.handle('config:choose-folder', async () => {
@@ -519,14 +541,37 @@ app.whenReady().then(() => {
     }
     return res
   })
+  let startingRecording = false
+  const startRecording = async (launch: () => Promise<unknown>) => {
+    if (startingRecording || processManager?.getActiveSessions().some(s => s.outputFiles.length)) {
+      return { ok: false, message: 'A recording is already in progress.' }
+    }
+    startingRecording = true
+    try {
+      const dir = configSvc.get().recordingsDir
+      fs.mkdirSync(dir, { recursive: true })
+      fs.accessSync(dir, fs.constants.W_OK)
+      const disk = fs.statfsSync(dir)
+      if (disk.bavail <= 0) return { ok: false, message: 'Recordings drive is full.' }
+      if (disk.bavail * disk.bsize < 512 * 1024 * 1024) {
+        emitLog({ id: String(Date.now()), timestamp: Date.now(), source: 'recorder', level: 'warn',
+          message: 'Low disk space. Less than 512 MB remains on the recordings drive.' })
+      }
+      return await launch()
+    } catch (err) {
+      return { ok: false, message: 'Could not start recording: ' + String(err) }
+    } finally {
+      startingRecording = false
+    }
+  }
   ipcMain.handle('session:record-pc', (_e, opts: LaunchOptions) =>
-    processManager!.launchRecordPcScreen(opts, configSvc.get())
+    startRecording(() => processManager!.launchRecordPcScreen(opts, configSvc.get()))
   )
   ipcMain.handle('session:record-screen', (_e, opts: LaunchOptions) =>
-    processManager!.launchRecordScreen(opts, configSvc.get())
+    startRecording(() => processManager!.launchRecordScreen(opts, configSvc.get()))
   )
   ipcMain.handle('session:record-camera', (_e, opts: LaunchOptions) =>
-    processManager!.launchRecordCamera(opts, configSvc.get())
+    startRecording(() => processManager!.launchRecordCamera(opts, configSvc.get()))
   )
   ipcMain.handle('session:dual-preview', async (_e, opts: LaunchOptions & { keepFocus?: boolean }) => {
     const res = await processManager!.launchDualPreview(opts, configSvc.get())
@@ -540,10 +585,10 @@ app.whenReady().then(() => {
     return res
   })
   ipcMain.handle('session:dual-record', (_e, opts: LaunchOptions) =>
-    processManager!.launchDualRecord(opts, configSvc.get())
+    startRecording(() => processManager!.launchDualRecord(opts, configSvc.get()))
   )
   ipcMain.handle('session:record-phone-dual', (_e, opts: LaunchOptions) =>
-    processManager!.launchRecordPhoneDual(opts, configSvc.get())
+    startRecording(() => processManager!.launchRecordPhoneDual(opts, configSvc.get()))
   )
   ipcMain.handle('session:stop', (_e, sessionId: string) =>
     processManager!.stopSession(sessionId)
@@ -577,6 +622,28 @@ app.whenReady().then(() => {
   })
 
   // Recordings
+  const readableClip = (file: string) => {
+    const dir = configSvc.get().recordingsDir
+    if (!isInsideRecordingsDir(file, dir) || !/\.(mp4|mkv)$/i.test(file)) return false
+    try {
+      return fs.lstatSync(file).isFile() && isInsideRecordingsDir(fs.realpathSync(file), fs.realpathSync(dir))
+    } catch { return false }
+  }
+  let merging = false
+  ipcMain.handle('recordings:merge', async (_e, display: string, camera: string) => {
+    if (batchBusy || merging || !readableClip(display) || !readableClip(camera) ||
+        processManager?.getActiveSessions().some(s => s.outputFiles.length)) {
+      return { ok: false, message: 'Finish recording or exporting and select a saved pair.' }
+    }
+    merging = true
+    try {
+      return await mergePair(display, camera, configSvc.get().recordingsDir, bins.ffmpegPath)
+    } finally { merging = false }
+  })
+  ipcMain.handle('recordings:probe', (_e, file: string) =>
+    readableClip(file) ? probeRecording(file, bins.ffmpegPath) : null)
+  ipcMain.handle('recordings:verify', (_e, file: string) =>
+    readableClip(file) ? verifyRecording(file, bins.ffmpegPath) : 'File unavailable.')
   ipcMain.handle('recordings:list', () => recordingsSvc.list(configSvc.get().recordingsDir))
   ipcMain.handle('recordings:open-folder', () =>
     recordingsSvc.openFolder(configSvc.get().recordingsDir)
@@ -589,20 +656,61 @@ app.whenReady().then(() => {
     if (!isInsideRecordingsDir(filePath, configSvc.get().recordingsDir)) return
     recordingsSvc.openExternally(filePath)
   })
-  ipcMain.handle('recordings:rename', (_e, filePath: string, newName: string) => {
-    if (
-      typeof newName !== 'string' ||
-      !isInsideRecordingsDir(filePath, configSvc.get().recordingsDir)
-    ) {
-      return { ok: false, message: 'Invalid recording path.' }
-    }
-    return recordingsSvc.renameFile(filePath, newName)
+  const available = (file: string) => readableClip(file) &&
+    path.dirname(path.resolve(file)).toLowerCase() === path.resolve(configSvc.get().recordingsDir).toLowerCase() &&
+    !processManager?.getActiveSessions().some(session =>
+      session.outputFiles.some(output => path.resolve(output).toLowerCase() === path.resolve(file).toLowerCase()))
+  ipcMain.handle('recordings:rename', (_e, file: string, name: string) => {
+    if (merging || !available(file) || typeof name !== 'string') return { ok: false, message: 'File unavailable or in use.' }
+    return recordingsSvc.renameFile(file, name)
   })
-  ipcMain.handle('recordings:delete', (_e, filePath: string) => {
-    if (!isInsideRecordingsDir(filePath, configSvc.get().recordingsDir)) {
-      return { ok: false, message: 'Invalid recording path.' }
+  ipcMain.handle('recordings:delete', (_e, file: string) => {
+    if (merging || !available(file)) return { ok: false, message: 'File unavailable or in use.' }
+    return recordingsSvc.deleteFile(file)
+  })
+  let batchBusy = false
+  ipcMain.handle('recordings:batch', async (_e, action: string, files: string[]) => {
+    if (!mainWindow || batchBusy || merging || !Array.isArray(files) || !files.length ||
+        !['copy', 'move', 'trash'].includes(action) || !files.every(available)) {
+      return { ok: false, message: 'Selection unavailable. Finish active recordings or exports, then refresh.' }
     }
-    return recordingsSvc.deleteFile(filePath)
+    batchBusy = true
+    try {
+      const unique = Array.from(new Set(files))
+      let destination = ''
+      if (action === 'trash') {
+        const answer = await dialog.showMessageBox(mainWindow, {
+          type: 'warning', title: 'Confirm deletion', defaultId: 0, cancelId: 0,
+          message: 'Move ' + unique.length + (unique.length === 1 ? ' recording' : ' recordings') + ' to the Recycle Bin?',
+          detail: unique.slice(0, 6).map(f => path.basename(f)).join('\n') +
+            (unique.length > 6 ? '\n… and ' + (unique.length - 6) + ' more' : ''),
+          buttons: ['Cancel', 'Move to Recycle Bin'],
+        })
+        if (answer.response !== 1) return { ok: false, message: 'Cancelled.' }
+      } else {
+        const result = await dialog.showOpenDialog(mainWindow, {
+          title: action === 'move' ? 'Move recordings to' : 'Copy recordings to',
+          properties: ['openDirectory', 'createDirectory'],
+        })
+        if (result.canceled || !result.filePaths[0]) return { ok: false, message: 'Cancelled.' }
+        destination = result.filePaths[0]
+      }
+      const failed: string[] = []
+      let reason = ''
+      for (const f of unique) {
+        try {
+          if (!available(f) || merging) throw new Error('File in use or unavailable.')
+          if (action === 'trash') await shell.trashItem(f)
+          else await recordingsSvc.transfer(f, destination, action === 'move')
+        } catch (err) {
+          failed.push(f)
+          reason ||= (err as NodeJS.ErrnoException).code === 'EEXIST' ? 'Name already exists.' : String(err)
+        }
+      }
+      const verb = action === 'move' ? 'Moved' : action === 'copy' ? 'Copied' : 'Recycled'
+      return { ok: !failed.length, failed, message: verb + ' ' + (unique.length - failed.length) +
+        ' of ' + unique.length + (failed.length ? '. ' + reason : '.') }
+    } finally { batchBusy = false }
   })
 
   // Diagnostics
@@ -639,6 +747,7 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', async (e) => {
+  cursorHalo(false)
   virtualCamSvc?.dispose()
   if (appTray) {
     appTray.destroy()
@@ -646,10 +755,8 @@ app.on('before-quit', async (e) => {
   }
   if (streamService || (processManager && processManager.getActiveSessions().length > 0)) {
     e.preventDefault()
-    await Promise.all([
-      streamService?.stopAll(),
-      processManager?.stopAllSessions(),
-    ])
+    await processManager?.stopAllSessions()
+    await streamService?.stopAll()
     app.exit(0)
   }
 })

@@ -36,9 +36,17 @@ import {
   DesktopSourceItem,
   PreflightResult,
   PreviewLayout,
+  VirtualCamStatus,
 } from '../types'
 
 interface CaptureStudioViewProps {
+  webcam: VirtualCamStatus | null
+  onWebcamChange: (status: VirtualCamStatus) => void
+  onQuality: () => void
+  demoOnly: boolean
+  visible: boolean
+  preparing: boolean
+  onPreparingChange: (next: boolean) => void
   device: PreflightResult | null
   config: AppConfig
   sessions: ActiveSessionInfo[]
@@ -97,6 +105,13 @@ const MODE_LABELS: Record<CaptureModeId, string> = {
 }
 
 export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
+  webcam: vcamInfo,
+  onWebcamChange: setVcamInfo,
+  onQuality,
+  demoOnly,
+  visible,
+  preparing,
+  onPreparingChange: setPreparing,
   device,
   config,
   sessions,
@@ -139,6 +154,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   const [pcError, setPcError] = useState<string | null>(null)
   const pcVideoRef = useRef<HTMLVideoElement | null>(null)
   const pcStreamRef = useRef<MediaStream | null>(null)
+  const pcRequest = useRef(0)
 
   // Live phone H.264 streams (in-app, zero floating windows)
   const [screenStreamId, setScreenStreamId] = useState<string | null>(null)
@@ -148,7 +164,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   const [screenError, setScreenError] = useState<string | null>(null)
   const [camError, setCamError] = useState<string | null>(null)
   const [camEnabled, setCamEnabled] = useState<boolean>(true)
-  const [virtualCamEnabled, setVirtualCamEnabled] = useState<boolean>(false)
+  const virtualCamEnabled = Boolean(vcamInfo?.active)
   const [remoteControlOn, setRemoteControlOn] = useState<boolean>(false)
   const [previewLocked, setPreviewLocked] = useState<boolean>(false)
   const [snapshotFlash, setSnapshotFlash] = useState<boolean>(false)
@@ -161,13 +177,25 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   const camEpochRef = useRef<number>(0)
   const activeScreenKeyRef = useRef<string>('')
   const activeCamKeyRef = useRef<string>('')
+  const camAttemptLimit = useRef(1)
   const camRetryCountRef = useRef<number>(0)
-  const startCamRef = useRef<(overrideSize?: string) => void>(() => {})
+  const startCamRef = useRef<(attempt?: number) => void>(() => {})
+  const [liveCamFps, setLiveCamFps] = useState<number>()
+  const [liveScreenFps, setLiveScreenFps] = useState<number>()
+  const [cameraAttempt, setCameraAttempt] = useState(0)
+  const [sensorSize, setSensorSize] = useState('')
+  const starting = useRef(false)
   const stageRef = useRef<HTMLDivElement | null>(null)
 
-  const [resolution, setResolution] = useState<'1080p' | '720p'>('1080p')
-  const [fps, setFps] = useState<number>(config.defaultCameraFps || 30)
-  const [showQualityPanel, setShowQualityPanel] = useState<boolean>(false)
+  const fps = config.defaultCameraFps || 30
+  const requestedSize = config.defaultCameraSize || '1920x1080'
+  const resolution = requestedSize.split('x')[1] + 'p'
+  const pcRate = config.defaultPcFps || 30
+  const displayRate = config.maxFps || 60
+  const cameraMode = mode === 'phone-camera' || mode === 'phone-combined' || mode === 'pc-combined'
+  const phoneDisplay = mode === 'phone-screen' || mode === 'phone-combined'
+  const fallback = cameraAttempt > 0 || (sensorSize && sensorSize !== requestedSize) ||
+    (liveCamFps !== undefined && liveCamFps < 0.9 * fps)
   const [previewZoom, setPreviewZoom] = useState<number>(100)
   const [previewPan, setPreviewPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [previewFit, setPreviewFit] = useState<'contain' | 'cover'>('contain')
@@ -184,12 +212,6 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   const suppressNextTapRef = useRef<boolean>(false)
   const nudgeTimerRef = useRef<number | null>(null)
   const nudgePointerRef = useRef<boolean>(false)
-  const [vcamInfo, setVcamInfo] = useState<{
-    hklmRegistered: boolean
-    obsAvailable: boolean
-    active: boolean
-  } | null>(null)
-
   const bindPcVideoRef = (el: HTMLVideoElement | null) => {
     pcVideoRef.current = el
     if (el && pcStreamRef.current && el.srcObject !== pcStreamRef.current) {
@@ -203,6 +225,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       if (st.kind === 'screen' && st.streamId === screenStreamIdRef.current) {
         if (st.status === 'live') {
           setScreenStatus('live')
+          if (st.fps !== undefined) setLiveScreenFps(st.fps)
           setScreenError(null)
         } else if (st.status === 'error') {
           setScreenStatus('error')
@@ -218,21 +241,19 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       if (st.kind === 'camera' && st.streamId === camStreamIdRef.current) {
         if (st.status === 'live') {
           setCamStatus('live')
+          if (st.fps !== undefined) setLiveCamFps(st.fps)
+          if (st.width && st.height) setSensorSize(st.width + 'x' + st.height)
           setCamError(null)
         } else if (st.status === 'error') {
           const msg = st.message || 'Camera stream error'
-          if (
-            /Capture\/encoding error|IllegalStateException|0xfffffff4|0xfffffc0e|CodecException|CAMERA_IN_USE|MediaCodec/i.test(
-              msg
-            ) &&
-            camRetryCountRef.current < 3
-          ) {
+          if (camRetryCountRef.current + 1 < camAttemptLimit.current) {
             const attempt = ++camRetryCountRef.current
             camStreamIdRef.current = null
             setCamStreamId(null)
             setCamStatus('connecting')
+            const epoch = camEpochRef.current
             window.setTimeout(() => {
-              startCamRef.current(attempt >= 2 ? '640x480' : '864x480')
+              if (camEpochRef.current === epoch) startCamRef.current(attempt)
             }, 450)
           } else {
             setCamStatus('error')
@@ -257,15 +278,13 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   }, [])
 
   useEffect(() => {
-    window.omniApi.getVirtualCamStatus().then(setVcamInfo).catch(() => {})
-  }, [camStatus, connected])
-
-  useEffect(() => {
     return () => {
       if (nudgeTimerRef.current !== null) {
         window.clearInterval(nudgeTimerRef.current)
         nudgeTimerRef.current = null
       }
+      camEpochRef.current++
+      screenEpochRef.current++
       pcStreamRef.current?.getTracks().forEach((t) => t.stop())
       window.omniApi.stopAllInAppStreams().catch(() => {})
     }
@@ -325,10 +344,13 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     previewMirror
 
   const refreshScreenStream = useCallback(async () => {
+    const request = ++pcRequest.current
+    setPcDimensions(null)
     setPcStatus('connecting')
     setPcError(null)
     try {
       const sources = await window.omniApi.getDesktopSources()
+      if (request !== pcRequest.current) return
       const screens = sources.filter((s) => s.kind === 'screen')
       setScreenSources(screens)
       const targetId =
@@ -341,7 +363,10 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
         return
       }
 
-      if (!selectedScreenId) setSelectedScreenId(targetId)
+      if (selectedScreenId !== targetId) {
+        setSelectedScreenId(targetId)
+        return
+      }
 
       if (pcStreamRef.current) {
         pcStreamRef.current.getTracks().forEach((t) => t.stop())
@@ -349,6 +374,10 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       }
 
       const stream = await openDesktopSourceStream(targetId)
+      if (request !== pcRequest.current) {
+        stream?.getTracks().forEach(track => track.stop())
+        return
+      }
       if (!stream) {
         setPcStatus('error')
         setPcError('Unable to open live PC display capture.')
@@ -361,19 +390,21 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       }
       setPcStatus('live')
     } catch (err) {
+      if (request !== pcRequest.current) return
       setPcStatus('error')
       setPcError(err instanceof Error ? err.message : 'PC capture error')
     }
   }, [selectedScreenId])
 
   useEffect(() => {
-    if (!isPhoneGroup) {
+    if (visible && !isPhoneGroup) {
       refreshScreenStream()
     } else if (pcStreamRef.current) {
       pcStreamRef.current.getTracks().forEach((t) => t.stop())
       pcStreamRef.current = null
     }
-  }, [isPhoneGroup, refreshScreenStream])
+    return () => { pcRequest.current++ }
+  }, [visible, isPhoneGroup, refreshScreenStream])
 
   const stopScreenInApp = useCallback(async () => {
     screenEpochRef.current += 1
@@ -382,6 +413,8 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     screenStreamIdRef.current = null
     setScreenStreamId(null)
     setScreenStatus('idle')
+    setLiveScreenFps(undefined)
+    setPhoneDims(null)
     if (id) await window.omniApi.stopInAppStream(id)
   }, [])
 
@@ -392,6 +425,9 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     camStreamIdRef.current = null
     setCamStreamId(null)
     setCamStatus('idle')
+    setLiveCamFps(undefined)
+    setCamDims(null)
+    setSensorSize('')
     if (id) await window.omniApi.stopInAppStream(id)
   }, [])
 
@@ -404,8 +440,8 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     setScreenStatus('connecting')
     setScreenError(null)
     const maxEdge =
-      resolution === '720p' ? 720 : config.maxSize && config.maxSize > 0 ? config.maxSize : 1080
-    const screenFps = mode === 'phone-combined' ? Math.min(fps, 30) : fps
+      config.maxSize || 0
+    const screenFps = mode === 'phone-combined' ? Math.min(displayRate, 30) : displayRate
     const res = await window.omniApi.startInAppStream('screen', {
       deviceId: devId,
       maxSize: maxEdge,
@@ -425,9 +461,9 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       setScreenStatus('error')
       setScreenError(res.message)
     }
-  }, [connected, devId, resolution, config.maxSize, fps, stopScreenInApp])
+  }, [connected, devId, mode, resolution, config.maxSize, displayRate, stopScreenInApp])
 
-  const startCamInApp = useCallback(async (overrideSize?: string) => {
+  const startCamInApp = useCallback(async (attempt = 0) => {
     if (!connected || !devId) return
     const savedKey = activeCamKeyRef.current
     await stopCamInApp()
@@ -435,11 +471,27 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     const myEpoch = ++camEpochRef.current
     setCamStatus('connecting')
     setCamError(null)
-    // Qualcomm MediaCodec intermittently throws 0xfffffff4 on high fps/res;
-    // use 640x480@15fps for concurrent phone-combined and 1280x720@24fps for camera-only.
-    const camSize =
-      overrideSize || (mode === 'phone-combined' ? '640x480' : config.defaultCameraSize || '1280x720')
-    const camFps = overrideSize || mode === 'phone-combined' ? 24 : Math.min(fps, 30)
+    const candidates: [string, number][] = [[requestedSize, fps]]
+    const manual = config.cameraManual?.device === devId && config.cameraManual?.lens === config.defaultCameraFacing
+    if (!config.strictCamera && !manual) {
+      // Try a compatible frame rate before reducing image detail.
+      const width = Number(requestedSize.split('x')[0])
+      if (fps > 30) candidates.push([requestedSize, 30])
+      if (width >= 3840 && fps > 24) candidates.push([requestedSize, 24])
+      if (fps < 30) candidates.push([requestedSize, 30])
+      if (width > 1920 || requestedSize === '1536x864') candidates.push(['1920x1080', 30])
+      if (width > 1280) candidates.push(['1280x720', 30])
+      if (requestedSize !== '640x480') candidates.push(['640x480', 30])
+    }
+    camAttemptLimit.current = candidates.length
+    if (!candidates[attempt]) {
+      setCamStatus('error')
+      setCamError('No compatible camera mode. Check Diagnostics and retry.')
+      return
+    }
+    camRetryCountRef.current = attempt
+    setCameraAttempt(attempt)
+    const [camSize, camFps] = candidates[attempt]
     const res = await window.omniApi.startInAppStream('camera', {
       deviceId: devId,
       cameraFacing: config.defaultCameraFacing === 'front' ? 'front' : 'back',
@@ -467,20 +519,23 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     resolution,
     fps,
     config.defaultCameraFacing,
-    config.defaultCameraSize,
+    config.defaultCameraSize, config.strictCamera, config.cameraManual,
     config.screenOffCamera,
     stopCamInApp,
   ])
   startCamRef.current = startCamInApp
 
   useEffect(() => {
+    // A delayed device poll must not tear down a running recorder. Actual
+    // transport loss closes the stream and finalizes its pair in ProcessManager.
+    if (activeRecording || preparing) return
     if (!connected || !devId) {
       if (activeScreenKeyRef.current || screenStreamIdRef.current) stopScreenInApp()
       if (activeCamKeyRef.current || camStreamIdRef.current) stopCamInApp()
       return
     }
 
-    const needsScreen = mode === 'phone-screen' || mode === 'phone-combined'
+    const needsScreen = visible && (mode === 'phone-screen' || mode === 'phone-combined')
     const needsCam =
       virtualCamEnabled ||
       mode === 'phone-camera' ||
@@ -488,15 +543,16 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       (mode === 'pc-combined' && camEnabled)
 
     const maxEdge =
-      resolution === '720p' ? 720 : config.maxSize && config.maxSize > 0 ? config.maxSize : 1080
-    const screenFps = mode === 'phone-combined' ? Math.min(fps, 30) : fps
-    const nextScreenKey = needsScreen ? `${devId}|${maxEdge}|${screenFps}` : ''
+      config.maxSize || 0
+    const screenFps = mode === 'phone-combined' ? Math.min(displayRate, 30) : displayRate
+    const nextScreenKey = needsScreen ? `${devId}|${maxEdge}|${screenFps}|${config.videoBitRate}` : ''
 
     const facing = config.defaultCameraFacing === 'front' ? 'front' : 'back'
-    const camSize = mode === 'phone-combined' ? '1280x720' : config.defaultCameraSize || '1280x720'
-    const camFps = Math.min(fps, 30)
+    const camSize = requestedSize
+    const camFps = fps
     const camScreenOff = mode === 'phone-camera' ? Boolean(config.screenOffCamera) : false
-    const nextCamKey = needsCam ? `${devId}|${facing}|${camSize}|${camFps}|${camScreenOff}` : ''
+    const tuning = JSON.stringify([config.cameraManual,config.sharpness,config.smoothing,config.contrast])
+    const nextCamKey = needsCam ? `${devId}|${facing}|${camSize}|${camFps}|${camScreenOff}|${config.cameraMbps}|${config.strictCamera}|${tuning}` : ''
 
     if (needsScreen) {
       if (nextScreenKey !== activeScreenKeyRef.current) {
@@ -520,12 +576,16 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     connected,
     devId,
     mode,
+    visible,
+    preparing,
+    activeRecording,
     camEnabled,
     virtualCamEnabled,
     config.defaultCameraFacing,
-    config.defaultCameraSize,
+    config.defaultCameraSize, config.strictCamera, config.cameraManual,
     config.screenOffCamera,
-    config.maxSize,
+    config.maxSize, config.videoBitRate, config.cameraMbps, displayRate,
+    config.sharpness,config.smoothing,config.contrast,
     resolution,
     fps,
     startScreenInApp,
@@ -588,83 +648,100 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     await onAction(window.omniApi.saveSnapshot(dataUrl))
   }, [onAction, onShowToast, previewMirror])
 
+  const waitingForStream = (cameraMode && camStatus !== 'live') || (phoneDisplay && screenStatus !== 'live')
+  const streamFailed = (cameraMode && camStatus === 'error') || (phoneDisplay && screenStatus === 'error')
+  const waitingForQuality = Boolean(cameraMode && config.strictCamera && (sensorSize !== requestedSize || liveCamFps == null || fallback))
+  const recordHint = touchesPhone && !connected
+    ? device?.status === 'DEVICE UNAUTHORIZED' ? 'Allow USB debugging on your phone.' : 'Connect your phone to use this mode.'
+    : waitingForStream ? streamFailed ? 'Retry the phone preview before recording.' : 'Waiting for the phone preview.'
+    : waitingForQuality ? 'Waiting for the camera target. Check Camera settings.' : ''
+
   const handleRecordClick = useCallback(async () => {
     if (activeRecording) {
+      if (activeRecording.status === 'stopping') return
       await onStopSession(activeRecording.id)
       return
     }
-    if (touchesPhone && !connected) {
-      onShowToast('Connect your phone first to use this mode.')
+    if (starting.current) return
+    if (recordHint) {
+      onShowToast(recordHint)
       return
     }
-
+    starting.current = true
+    setPreparing(true)
     const fmt = config.defaultFormat
     const facing = config.defaultCameraFacing
-    const camSize = resolution === '720p' ? '1280x720' : '1600x1200'
-    const safeCamFps = Math.min(fps, 30)
+    try {
 
-    if (mode === 'pc-screen') {
-      await onAction(
-        window.omniApi.launchRecordPcScreen({
-          recordFormat: fmt,
-          pcFps: fps,
-        })
-      )
-    } else if (mode === 'pc-combined') {
-      await onAction(
-        window.omniApi.launchDualRecord({
-          deviceId: devId,
-          cameraFacing: facing,
-          cameraFps: safeCamFps,
-          cameraSize: config.defaultCameraSize || camSize,
-          pcFps: fps,
-          recordFormat: fmt,
-          noWindow: true,
-          audioSource: config.captureMicInCamera ? 'mic' : 'none',
-        })
-      )
-    } else if (mode === 'phone-combined') {
-      await onAction(
-        window.omniApi.launchRecordPhoneDual({
-          deviceId: devId,
-          cameraFacing: facing,
-          cameraFps: safeCamFps,
-          cameraSize: '1280x720',
-          recordFormat: fmt,
-          noWindow: true,
-          uhid: config.uhidBypass,
-          audioSource: config.captureAudioInScreenRecord ? 'playback' : 'none',
-        })
-      )
-    } else if (mode === 'phone-screen') {
-      await onAction(
-        window.omniApi.launchRecordScreen({
-          deviceId: devId,
-          recordFormat: fmt,
-          maxFps: fps,
-          noWindow: true,
-          uhid: config.uhidBypass,
-          screenOff: config.screenOffMirror,
-          audioSource: config.captureAudioInScreenRecord ? 'playback' : 'none',
-        })
-      )
-    } else if (mode === 'phone-camera') {
-      await onAction(
-        window.omniApi.launchRecordCamera({
-          deviceId: devId,
-          cameraFacing: facing,
-          cameraFps: safeCamFps,
-          cameraSize: config.defaultCameraSize || camSize,
-          cameraRotation: config.cameraRotation ?? 0,
-          recordFormat: fmt,
-          noWindow: true,
-          screenOff: config.screenOffCamera,
-          audioSource: config.captureMicInCamera ? 'mic' : 'none',
-        })
-      )
+      if (mode === 'pc-screen') {
+        await onAction(
+          window.omniApi.launchRecordPcScreen({
+            recordFormat: fmt,
+            pcFps: pcRate,
+          })
+        )
+      } else if (mode === 'pc-combined') {
+        await onAction(
+          window.omniApi.launchDualRecord({
+            deviceId: devId,
+            cameraFacing: facing,
+            cameraFps: fps,
+            cameraSize: requestedSize,
+            pcFps: pcRate,
+            recordFormat: fmt,
+            noWindow: true,
+            audioSource: config.captureMicInCamera ? 'mic' : 'none',
+          })
+        )
+      } else if (mode === 'phone-combined') {
+        await onAction(
+          window.omniApi.launchRecordPhoneDual({
+            deviceId: devId,
+            cameraFacing: facing,
+            cameraFps: fps,
+            cameraSize: requestedSize,
+            recordFormat: fmt,
+            noWindow: true,
+            uhid: config.uhidBypass,
+            audioSource: config.captureAudioInScreenRecord ? 'playback' : 'none',
+          })
+        )
+      } else if (mode === 'phone-screen') {
+        await onAction(
+          window.omniApi.launchRecordScreen({
+            deviceId: devId,
+            recordFormat: fmt,
+            maxFps: displayRate,
+            noWindow: true,
+            uhid: config.uhidBypass,
+            screenOff: config.screenOffMirror,
+            audioSource: config.captureAudioInScreenRecord ? 'playback' : 'none',
+          })
+        )
+      } else if (mode === 'phone-camera') {
+        await onAction(
+          window.omniApi.launchRecordCamera({
+            deviceId: devId,
+            cameraFacing: facing,
+            cameraFps: fps,
+            cameraSize: requestedSize,
+            cameraRotation: config.cameraRotation ?? 0,
+            recordFormat: fmt,
+            noWindow: true,
+            screenOff: config.screenOffCamera,
+            audioSource: config.captureMicInCamera ? 'mic' : 'none',
+          })
+        )
+      }
+    } catch (err) {
+      onShowToast('Could not start recording: ' + String(err))
+    } finally {
+      starting.current = false
+      setPreparing(false)
     }
   }, [
     activeRecording,
+    recordHint, cameraMode, phoneDisplay, camStatus, screenStatus, requestedSize, sensorSize, liveCamFps, fallback, pcRate, displayRate,
     touchesPhone,
     connected,
     config,
@@ -689,9 +766,25 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   // Keyboard shortcuts (Ctrl+R record, Alt+F fullscreen, Alt+H/B/S/O phone controls)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!visible || e.defaultPrevented || e.isComposing || document.querySelector('[aria-modal="true"],dialog[open]')) return
+      if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('textarea,input:not([type=checkbox]),select'))) return
+      if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase()==='s') {
+        e.preventDefault()
+        if (!e.repeat) void handleSnapshot()
+        return
+      }
+      if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        if (!e.repeat && activeRecording?.canPause && activeRecording.status !== 'stopping') {
+          onAction(activeRecording.status === 'paused'
+            ? window.omniApi.resumeSession(activeRecording.id)
+            : window.omniApi.pauseSession(activeRecording.id))
+        }
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') {
         e.preventDefault()
-        handleRecordClick()
+        if (!e.repeat) handleRecordClick()
         return
       }
       if (e.altKey && !e.ctrlKey) {
@@ -730,12 +823,12 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       window.removeEventListener('omni:toggle-record', onMenuRecord)
       window.removeEventListener('omni:toggle-fullscreen', onMenuFullscreen)
     }
-  }, [handleRecordClick, toggleFullscreen, connected, devId, onAction])
+  }, [activeRecording, handleRecordClick, handleSnapshot, toggleFullscreen, connected, devId, onAction, visible])
 
   const setSourceGroup = (group: 'pc' | 'phone') => {
     if (group === 'pc') {
       if (mode !== 'pc-screen' && mode !== 'pc-combined') {
-        onUpdateConfig({ captureMode: 'pc-combined' })
+        onUpdateConfig({ captureMode: 'pc-screen' })
       }
     } else {
       if (mode === 'pc-screen' || mode === 'pc-combined') {
@@ -744,26 +837,19 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     }
   }
 
-  const isLocked = Boolean(activeRecording)
+  const isLocked = Boolean(activeRecording) || preparing
   const blocked = touchesPhone && !connected
   const phoneStageBlocked = isPhoneGroup && !connected
   const liveCamActive = virtualCamEnabled
 
   const handleToggleLiveCamera = async () => {
     const next = !virtualCamEnabled
-    setVirtualCamEnabled(next)
     try {
       const status = await window.omniApi.setVirtualCamEnabled(next)
       setVcamInfo(status)
+      if (next && !status.active) onShowToast('Could not start virtual webcam. Check Diagnostics.')
     } catch {
-      // ignore
-    }
-  }
-
-  const handleChooseFolder = async () => {
-    const picked = await window.omniApi.chooseRecordingsFolder()
-    if (picked) {
-      await onUpdateConfig({ recordingsDir: picked })
+      onShowToast('Could not change virtual webcam state.')
     }
   }
 
@@ -785,10 +871,16 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
   const showPrimaryCameraOnly = mode === 'phone-camera'
   const showDual = (mode === 'pc-combined' || mode === 'phone-combined') && camEnabled
 
-  const statusPill = activeRecording
-    ? { label: 'Recording', cls: 'badge-pill recording' }
+  const saving = activeRecording?.status === 'stopping'
+  const paused = activeRecording?.status === 'paused'
+  const statusPill = demoOnly ? {label:'Demo',cls:'badge-pill'} : activeRecording
+    ? { label: saving ? 'Saving…' : paused ? 'Paused' : 'Recording', cls: saving || paused ? 'badge-pill' : 'badge-pill recording' }
+    : !isPhoneGroup && pcStatus === 'error'
+    ? { label: 'PC preview unavailable', cls: 'badge-pill' }
     : !touchesPhone
-    ? { label: pcDimensions ? 'Live PC' : 'Ready', cls: 'badge-pill connected' }
+    ? pcDimensions ? { label: 'Live PC', cls: 'badge-pill connected' } : { label: 'Connecting…', cls: 'badge-pill' }
+    : connected && waitingForStream
+    ? { label: streamFailed ? 'Preview unavailable' : 'Connecting…', cls: 'badge-pill' }
     : connected
     ? { label: 'Connected', cls: 'badge-pill connected' }
     : device?.status === 'DEVICE UNAUTHORIZED'
@@ -807,6 +899,9 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
       : 'Phone camera'
 
   const renderPcDisplayTile = () => {
+    if (demoOnly) return <div className="tour-preview">
+      <PcMonitorIcon/><span>Live preview starts after the tour</span>
+    </div>
     if (pcStatus === 'error') {
       return (
         <div
@@ -971,8 +1066,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
           rotation={compact ? 0 : cameraRot}
           label="Connecting phone camera…"
           onFirstFrame={(w, h) => {
-            camRetryCountRef.current = 0
-            if (!compact) setCamDims({ w, h })
+            setCamDims({ w, h })
           }}
           onRetry={() => startCamInApp()}
           style={{ width: '100%', height: '100%' }}
@@ -1014,11 +1108,40 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
     )
   }
 
+  const recordPanel = (
+    <section className="record-panel" data-tour="record-bar" aria-label="Recording controls">
+      {diskFreeBytes > 0 && diskFreeBytes < 2 * 1024 ** 3 && (
+        <div className="storage-warning" role="status">Low storage · {formatGb(diskFreeBytes)}</div>
+      )}
+      {activeRecording && !saving && (
+        <div className="record-state">
+          <RecordingTimer startedAt={activeRecording.startedAt} pausedAt={activeRecording.pausedAt}
+            totalPausedMs={activeRecording.totalPausedMs ?? 0} />
+          {activeRecording.canPause && (
+            <button type="button" className="btn" title="Pause or resume (Ctrl+Shift+P)" onClick={() => onAction(paused
+              ? window.omniApi.resumeSession(activeRecording.id)
+              : window.omniApi.pauseSession(activeRecording.id))}>
+              {paused ? 'Resume' : 'Pause'}
+            </button>
+          )}
+        </div>
+      )}
+      {!activeRecording && !preparing && recordHint && <div className="record-hint" role="status">{recordHint}</div>}
+      <button type="button" className={'record-action btn ' + (activeRecording ? 'danger-outline' : 'primary')}
+        aria-keyshortcuts="Control+r"
+        title={activeRecording ? 'Stop recording (Ctrl+R)' : recordHint || 'Start recording (Ctrl+R)'}
+        disabled={activeRecording ? saving : !!recordHint || preparing}
+        onClick={handleRecordClick}>
+        {!saving && !preparing && (activeRecording || !recordHint) && <i aria-hidden="true" />}
+        {saving ? 'Saving…' : activeRecording ? 'Stop recording' : preparing ? 'Preparing…' : 'Start recording'}
+      </button>
+    </section>
+  )
+
   return (
     <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
-      {/* COLLAPSIBLE 380px CONTEXT SIDEBAR */}
       {sidebarOpen && (
-        <aside id="capture-controls" className="context-sidebar">
+        <aside id="capture-controls" className="context-sidebar capture-side">
           <div
             className="scroll"
             style={{
@@ -1031,7 +1154,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
           >
             {/* Header + Device Chip */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <h1 style={{ margin: 0, fontSize: 21, fontWeight: 700, letterSpacing: '-0.02em' }}>
+              <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.02em' }}>
                 Capture
               </h1>
               {connected ? (
@@ -1096,7 +1219,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                       color: liveCamActive ? 'var(--accent)' : 'var(--muted)',
                     }}
                   >
-                    {liveCamActive ? 'On' : 'Off'}
+                    {liveCamActive ? (vcamInfo?.live ? 'Live' : 'Waiting') : 'Off'}
                   </span>
                   <input
                     type="checkbox"
@@ -1111,6 +1234,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                 <button
                   type="button"
                   className="btn"
+                  title="Install OmniCapture Camera for Zoom, Meet and browsers"
                   onClick={async () => {
                     await onAction(window.omniApi.registerVirtualCamSystem())
                     const next = await window.omniApi.getVirtualCamStatus()
@@ -1126,7 +1250,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                     justifyContent: 'center',
                   }}
                 >
-                  Install &ldquo;OmniCapture Camera&rdquo; for Zoom &amp; browsers
+                  Install virtual webcam
                 </button>
               )}
             </div>
@@ -1256,207 +1380,50 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
 
             <div style={{ height: 1, background: 'var(--border)' }} />
 
-            {/* Collapsible Quality & Format Row */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => setShowQualityPanel((v) => !v)}
-                aria-expanded={showQualityPanel}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  padding: '8px 10px',
-                  background: 'var(--sidebar-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  color: 'var(--text)',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
-                  <span className="cap" style={{ fontSize: 9.5 }}>
-                    Quality &amp; format
-                  </span>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>
-                    {mode === 'pc-screen' || mode === 'phone-screen'
-                      ? `${resolution} · ${fps} fps · ${config.defaultFormat.toUpperCase()}`
-                      : `${config.defaultCameraFacing === 'front' ? 'Front' : 'Back'} · ${resolution} · ${fps} fps · ${config.defaultFormat.toUpperCase()}`}
-                  </span>
-                </div>
-                <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {showQualityPanel ? '▴' : '▾'}
-                </span>
-              </button>
-
-              {showQualityPanel && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <label className="fl">
-                    <span>Camera</span>
-                    <select
-                      className="sel"
-                      disabled={isLocked || mode === 'pc-screen' || mode === 'phone-screen'}
-                      value={config.defaultCameraFacing}
-                      onChange={(e) =>
-                        onUpdateConfig({ defaultCameraFacing: e.target.value as 'back' | 'front' })
-                      }
-                    >
-                      <option value="back">Back</option>
-                      <option value="front">Front</option>
-                    </select>
-                  </label>
-
-                  <label className="fl">
-                    <span>Resolution</span>
-                    <select
-                      className="sel"
-                      disabled={isLocked}
-                      value={resolution}
-                      onChange={(e) => setResolution(e.target.value as '1080p' | '720p')}
-                    >
-                      <option value="1080p">1080p</option>
-                      <option value="720p">720p</option>
-                    </select>
-                  </label>
-
-                  <label className="fl">
-                    <span>Frame rate</span>
-                    <select
-                      className="sel"
-                      disabled={isLocked}
-                      value={fps}
-                      onChange={(e) => setFps(Number(e.target.value))}
-                    >
-                      <option value={30}>30 fps</option>
-                      <option value={60}>60 fps</option>
-                    </select>
-                  </label>
-
-                  <label className="fl">
-                    <span>Format</span>
-                    <select
-                      className="sel"
-                      disabled={isLocked}
-                      value={config.defaultFormat}
-                      onChange={(e) =>
-                        onUpdateConfig({ defaultFormat: e.target.value as 'mp4' | 'mkv' })
-                      }
-                    >
-                      <option value="mp4">MP4</option>
-                      <option value="mkv">MKV</option>
-                    </select>
-                  </label>
-                </div>
+            <div data-tour="audio" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              <span className="cap">Audio input{isLocked ? ' · next recording' : ''}</span>
+              {!isPhoneGroup && (
+                <MicMeter
+                  enabled={visible && config.capturePcMicInRecord !== false}
+                  onToggle={() => onUpdateConfig({ capturePcMicInRecord: !config.capturePcMicInRecord })}
+                />
               )}
-            </div>
-
-            <div style={{ height: 1, background: 'var(--border)' }} />
-
-            {/* Audio Input (2-Row Figma Control: PC Microphone + Phone Audio) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              <span className="cap">Audio input</span>
-              <MicMeter
-                enabled={config.capturePcMicInRecord !== false}
-                onToggle={() =>
-                  onUpdateConfig({
-                    capturePcMicInRecord: !(config.capturePcMicInRecord !== false),
-                  })
-                }
-              />
-
-              {(() => {
-                const phoneAudioActive =
-                  mode === 'phone-camera'
-                    ? config.captureMicInCamera
-                    : config.captureAudioInScreenRecord
-                const togglePhoneAudio = () =>
-                  mode === 'phone-camera'
-                    ? onUpdateConfig({ captureMicInCamera: !config.captureMicInCamera })
-                    : onUpdateConfig({
-                        captureAudioInScreenRecord: !config.captureAudioInScreenRecord,
-                      })
+              {(['captureAudioInScreenRecord', 'captureMicInCamera'] as const).map(key => {
+                const mic = key === 'captureMicInCamera'
+                if (mic ? !cameraMode : !phoneDisplay) return null
+                const enabled = config[key]
                 return (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 5,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                        }}
-                      >
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
-                          Phone audio
-                        </span>
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          {!connected ? 'Offline' : phoneAudioActive ? 'Active' : 'Muted'}
-                        </span>
-                      </div>
-                      <div className="meter">
-                        <div
-                          className="lvl"
-                          style={{
-                            clipPath: `inset(0 ${connected && phoneAudioActive ? 42 : 100}% 0 0)`,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`audio-toggle-sq ${phoneAudioActive ? 'active' : ''}`}
-                      onClick={togglePhoneAudio}
-                      aria-pressed={phoneAudioActive}
-                      aria-label={phoneAudioActive ? 'Mute phone audio' : 'Enable phone audio'}
-                      title={
-                        mode === 'phone-camera'
-                          ? 'Toggle phone microphone in camera feed'
-                          : 'Toggle device playback audio'
-                      }
-                    >
-                      <SpeakerIcon size={14} />
-                    </button>
-                  </div>
+                  <button key={key} type="button" className="btn" aria-pressed={enabled}
+                    style={{ justifyContent: 'space-between', fontSize: 12 }}
+                    onClick={() => onUpdateConfig({ [key]: !enabled })}>
+                    <SpeakerIcon size={14} />
+                    {mic ? 'Phone mic' : 'Phone playback'}
+                    <span>{!connected ? 'Offline' : enabled ? 'Requested' : 'Off'}</span>
+                  </button>
                 )
-              })()}
+              })}
             </div>
 
             <div style={{ height: 1, background: 'var(--border)' }} />
 
-            {/* Save To */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span className="cap">Save to</span>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span
-                  title={config.recordingsDir}
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: 'var(--text)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {formatFolderShort(config.recordingsDir)}
-                </span>
-                <button type="button" className="link" onClick={handleChooseFolder}>
-                  Change
-                </button>
-              </div>
-            </div>
+            {!isPhoneGroup && config.playbackTrack && <div className="signal-note">Windows playback · Separate track</div>}
+            {!isPhoneGroup && <label className="cursor-setting">Highlight cursor
+              <input type="checkbox" className="sw" checked={!!config.cursorHalo} disabled={isLocked}
+                onChange={e=>onUpdateConfig({cursorHalo:e.target.checked})}/>
+            </label>}
+            <button type="button" className="quality-jump" onClick={onQuality}>
+              <span>{cameraMode ? 'Camera settings' : 'Recording quality'}</span><span aria-hidden="true">›</span>
+            </button>
+            {cameraMode && camStatus === 'live' && <div className="signal-note" role="status">
+              <b>{fallback ? 'Adapted camera' : 'Live camera'}</b> · {sensorSize} · {liveCamFps ?? '…'} fps
+              {config.cameraManual?.device===devId && config.cameraManual?.lens===config.defaultCameraFacing && <div>Manual lens</div>}
+              {(config.sharpness||config.smoothing||config.contrast)?<div>Filters on · Original preview</div>:null}
+              {fallback && <div>Requested {requestedSize} at {fps} fps</div>}
+            </div>}
+            {phoneDisplay && mode === 'phone-combined' && displayRate > 30 &&
+              <div className="signal-note">Phone display limited to 30 fps in dual mode.</div>}
           </div>
+          {recordPanel}
         </aside>
       )}
 
@@ -1475,12 +1442,12 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
         }}
       >
         {/* Top Studio Heading */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <div className="capture-heading">
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.02em' }}>
             Capture studio
           </h2>
           {!sidebarOpen && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="capture-summary">
               <span className="badge-pill">{MODE_LABELS[mode]}</span>
               {connected && (
                 <span className="badge-pill accent">
@@ -1489,6 +1456,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
               )}
             </div>
           )}
+          {!sidebarOpen && recordPanel}
         </div>
 
         {/* Center Preview Card */}
@@ -1556,7 +1524,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowGrid((g) => !g)}
-                    aria-label="Toggle framing grid"
+                    aria-label="Toggle framing grid" aria-pressed={showGrid}
                     title="Toggle 3×3 rule-of-thirds framing grid"
                     style={{
                       display: 'inline-flex',
@@ -1575,7 +1543,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewMirror((m) => !m)}
-                    aria-label="Mirror preview horizontally"
+                    aria-label="Mirror preview horizontally" aria-pressed={previewMirror}
                     title="Flip preview horizontally (mirror)"
                     style={{
                       display: 'inline-flex',
@@ -1615,7 +1583,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                     type="button"
                     onClick={handleSnapshot}
                     aria-label="Take snapshot"
-                    title="Save instant PNG snapshot of current preview"
+                    title="Save preview as PNG (Ctrl+Shift+S)" aria-keyshortcuts="Control+Shift+s"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1804,7 +1772,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                   <PhoneOutlineIcon width={13} height={20} />
                 </div>
 
-                <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700, color: 'var(--text)' }}>
+                <h3 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 600, color: 'var(--text)' }}>
                   {isScanning
                     ? 'Scanning…'
                     : device?.status === 'DEVICE UNAUTHORIZED'
@@ -1862,7 +1830,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
             )}
 
             {/* Live Recording Indicator Overlay (keeps live preview visible) */}
-            {!phoneStageBlocked && activeRecording && (
+            {!phoneStageBlocked && activeRecording && !saving && (
               <div
                 aria-hidden="true"
                 style={{
@@ -1876,7 +1844,7 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
                       : 'inset 0 0 0 2px rgba(239, 68, 68, 0.55)',
                 }}
               >
-                <div
+                <div className="fullscreen-record-state"
                   style={{
                     position: 'absolute',
                     top: 12,
@@ -2054,15 +2022,14 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {(() => {
-                  const activeDims =
-                    mode === 'pc-screen' || mode === 'pc-combined'
-                      ? pcDimensions
-                      : mode === 'phone-camera'
-                      ? camDims
-                      : phoneDims
-                  return activeDims ? `${activeDims.w} × ${activeDims.h}` : resolution
-                })()}{' '}
-                · {fps} fps · {config.defaultFormat.toUpperCase()}
+                  if (demoOnly) return 'Demo · No recording in progress'
+                  if (blocked) return 'Waiting for phone'
+                  if (!isPhoneGroup && pcStatus==='error') return 'Retry PC display to restore preview'
+                  if (streamFailed) return 'Retry the phone preview'
+                  const dims = isPhoneGroup ? (cameraMode && !phoneDisplay ? camDims : phoneDims) : pcDimensions
+                  const rate = mode === 'phone-camera' ? liveCamFps : phoneDisplay ? liveScreenFps : undefined
+                  return [dims ? dims.w + ' × ' + dims.h : 'Connecting…', rate ? rate + ' fps' : '', config.defaultFormat.toUpperCase()].filter(Boolean).join(' · ')
+                })()}
               </span>
 
               {showDual && !phoneStageBlocked && !activeRecording && (
@@ -2358,94 +2325,6 @@ export const CaptureStudioView: React.FC<CaptureStudioViewProps> = ({
           </div>
         </section>
 
-        {/* Bottom Recording Transport Bar */}
-        <footer
-          data-tour="record-bar"
-          className="card"
-          style={{
-            height: 64,
-            flex: 'none',
-            padding: '0 18px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18, minWidth: 0 }}>
-            <RecordingTimer
-              startedAt={activeRecording?.startedAt ?? null}
-              pausedAt={activeRecording?.pausedAt ?? null}
-              totalPausedMs={activeRecording?.totalPausedMs ?? 0}
-            />
-
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: 'var(--text)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {activeRecording
-                  ? activeRecording.status === 'paused'
-                    ? `Paused ${MODE_LABELS[mode].toLowerCase()}`
-                    : `Recording ${MODE_LABELS[mode].toLowerCase()}`
-                  : blocked
-                  ? 'Connect a phone to start recording'
-                  : 'Ready to record'}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>
-                {activeRecording
-                  ? activeRecording.status === 'paused'
-                    ? `${config.defaultFormat.toUpperCase()} · Paused — resume or stop to save`
-                    : `${config.defaultFormat.toUpperCase()} · Saving locally when stopped`
-                  : `${MODE_LABELS[mode]} · ${resolution} · ${fps} fps · ${formatGb(diskFreeBytes)}`}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 'none' }}>
-            <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>Ctrl + R</span>
-            {activeRecording?.canPause && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() =>
-                  onAction(
-                    activeRecording.status === 'paused'
-                      ? window.omniApi.resumeSession(activeRecording.id)
-                      : window.omniApi.pauseSession(activeRecording.id)
-                  )
-                }
-                style={{ minWidth: 96, height: 35, fontSize: 12.5 }}
-              >
-                <span>{activeRecording.status === 'paused' ? 'Resume' : 'Pause'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className={activeRecording ? 'btn danger-outline' : 'btn primary'}
-              disabled={!activeRecording && blocked}
-              onClick={handleRecordClick}
-              style={{ minWidth: 142, height: 35, fontSize: 12.5 }}
-            >
-              <span
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: activeRecording ? 2 : '50%',
-                  background: 'currentColor',
-                  display: 'inline-block',
-                }}
-              />
-              <span>{activeRecording ? 'Stop recording' : 'Start recording'}</span>
-            </button>
-          </div>
-        </footer>
       </main>
     </div>
   )

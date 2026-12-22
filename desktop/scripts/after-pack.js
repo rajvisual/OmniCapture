@@ -26,6 +26,10 @@ exports.default = async function afterPack(context) {
   }
   execFileSync(rcedit, [
     exePath,
+    '--set-file-version',
+    context.packager.appInfo.version,
+    '--set-product-version',
+    context.packager.appInfo.version,
     '--set-icon',
     icoPath,
     '--set-version-string',

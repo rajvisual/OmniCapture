@@ -118,8 +118,6 @@ export const H264StreamCanvas: React.FC<H264StreamCanvasProps> = React.memo(
       let configured = false
       let gotKeyFrame = false
       let configData: Uint8Array | null = null
-      let lastKeyData: Uint8Array | null = null
-      let lastKeyTimestampUs = 0
       let notifiedDims = false
       let useSoftware = false
       let configureInFlight: Promise<void> | null = null
@@ -224,18 +222,6 @@ export const H264StreamCanvas: React.FC<H264StreamCanvasProps> = React.memo(
             configured = true
             gotKeyFrame = false
             setDecoderErr(null)
-            // If a keyframe was already buffered before async configure finished, decode it immediately
-            if (lastKeyData && configData) {
-              const combined = concatBytes(configData, lastKeyData)
-              gotKeyFrame = true
-              decoder.decode(
-                new EncodedVideoChunk({
-                  type: 'key',
-                  timestamp: lastKeyTimestampUs || performance.now() * 1000,
-                  data: combined,
-                })
-              )
-            }
           } catch (e) {
             configured = false
             setDecoderErr(e instanceof Error ? e.message : 'Failed to configure decoder')
@@ -255,19 +241,17 @@ export const H264StreamCanvas: React.FC<H264StreamCanvasProps> = React.memo(
           pkt.data instanceof Uint8Array ? pkt.data : new Uint8Array(pkt.data as ArrayBuffer)
 
         if (pkt.isConfig) {
+          configured = false
+          gotKeyFrame = false
           configData = bytes
           void configureFromBytes(bytes)
           return
         }
 
-        if (pkt.isKeyFrame) {
-          lastKeyData = bytes
-          lastKeyTimestampUs = pkt.timestampUs
-        }
-
         if (!configured || !decoder || decoder.state !== 'configured') return
 
         if (decoder.decodeQueueSize > 8 && !pkt.isKeyFrame) {
+          gotKeyFrame = false
           return
         }
 
@@ -292,7 +276,7 @@ export const H264StreamCanvas: React.FC<H264StreamCanvasProps> = React.memo(
         }
       })
 
-      // Replay cached SPS/PPS + latest keyframe in case packets arrived before React effect attached
+      // Request current SPS/PPS and start with a fresh keyframe after configuration.
       window.omniApi.replayInAppStream(streamId).catch(() => {})
 
       return () => {

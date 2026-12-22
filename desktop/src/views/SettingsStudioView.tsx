@@ -1,10 +1,15 @@
+import {AudioTools,LensTools} from '../components/StudioTools'
+import { Search, Camera, SlidersHorizontal, Monitor, Mic, Smartphone, Keyboard, Activity, X, Cpu, Video, Palette, Folder, RefreshCw, Shield } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
-import { SettingsCategoryIcon } from '../components/FigmaIcons'
+import { CameraProfiles } from '../components/CameraProfiles'
 import { ActionResult, AppConfig, DiagnosticsInfo, LogEntry, PreflightResult } from '../types'
 
 export type SettingsSection =
   | 'General'
+  | 'Profiles'
+  | 'Performance'
   | 'Capture'
+  | 'Camera'
   | 'Audio'
   | 'Devices'
   | 'Shortcuts'
@@ -14,7 +19,8 @@ interface SettingsStudioViewProps {
   config: AppConfig
   device: PreflightResult | null
   logs: LogEntry[]
-  sidebarOpen: boolean
+  onDismiss: () => void
+  toast: string | null
   activeSection: SettingsSection
   onSelectSection: (section: SettingsSection) => void
   onClearLogs: () => void
@@ -24,14 +30,48 @@ interface SettingsStudioViewProps {
   onShowToast: (msg: string) => void
 }
 
-const SECTIONS: SettingsSection[] = [
-  'General',
-  'Capture',
-  'Audio',
-  'Devices',
-  'Shortcuts',
-  'Diagnostics',
+const icons = {
+  General: SlidersHorizontal, Profiles: Monitor, Camera, Capture: Video, Audio: Mic,
+  Devices: Smartphone, Performance: Cpu, Shortcuts: Keyboard, Diagnostics: Activity,
+}
+const SECTIONS = Object.keys(icons) as SettingsSection[]
+
+// Search aliases use the wording people tend to type, including common abbreviations.
+const destinations: [SettingsSection,string,string][] = [
+  ['General','Appearance','theme dark light system'],
+  ['General','Recording folder','save location directory storage files'],
+  ['General','Updates','version about'],
+  ['General','Privacy','permissions'],
+  ['Profiles','Profiles','presets meetings studio high motion wide detail'],
+  ['Camera','Lens','front rear back facing'],
+  ['Camera','Resolution','size quality 1080p 4k wide'],
+  ['Camera','Camera frame rate','fps speed'],
+  ['Camera','Camera bitrate','mbps quality'],
+  ['Camera','Rotation','orientation portrait'],
+  ['Camera','If unavailable','fallback strict target'],
+  ['Camera','Turn phone screen off','display'],
+  ['Camera','Manual controls','focus iso exposure white balance'],
+  ['Camera','Image enhancement','sharpness denoise contrast filters'],
+  ['Camera','Auto calibrate','calibration'],
+  ['Capture','File format','mp4 mkv'],
+  ['Capture','PC frame rate','fps desktop'],
+  ['Capture','PC bitrate','mbps desktop'],
+  ['Capture','Phone display size','screen resolution'],
+  ['Capture','Phone display fps','frame rate'],
+  ['Capture','Phone display bitrate','mbps quality'],
+  ['Audio','Suppress microphone noise','mic sound suppression'],
+  ['Audio','Record Windows playback','system audio separate tracks'],
+  ['Audio','Audio timing','offset sync delay'],
+  ['Audio','Test PC mic','microphone beep tone'],
+  ['Devices','Wireless ADB','wifi wi-fi usb connection'],
+  ['Devices','Connect by IP','wireless address'],
+  ['Devices','Virtual webcam','zoom meet obs'],
+  ['Devices','Release camera sensor lock','busy'],
+  ['Performance','PC video encoding','gpu cpu automatic encoder hardware'],
+  ['Shortcuts','Shortcuts','keys hotkeys keyboard snapshot screenshot'],
+  ['Diagnostics','Diagnostics','log activity adb ffmpeg'],
 ]
+const categoryName = (s:SettingsSection) => s==='Capture' ? 'Recording' : s
 
 function formatFolderShort(dirPath: string): string {
   if (!dirPath) return 'Videos / OmniCapture'
@@ -45,7 +85,7 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
   config,
   device,
   logs,
-  sidebarOpen,
+  onDismiss, toast,
   activeSection,
   onSelectSection,
   onClearLogs,
@@ -54,13 +94,47 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
   onRefreshDevice,
   onShowToast,
 }) => {
+  const [testing, setTesting] = useState(false)
+  const testMic = async () => {
+    setTesting(true)
+    let stream: MediaStream | undefined
+    let ctx: AudioContext | undefined
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      ctx = new AudioContext()
+      await ctx.resume()
+      const analyser = ctx.createAnalyser()
+      ctx.createMediaStreamSource(stream).connect(analyser)
+      const tone = ctx.createOscillator()
+      const gain = ctx.createGain()
+      tone.frequency.value = 1000
+      gain.gain.value = 0.025
+      tone.connect(gain).connect(ctx.destination)
+      tone.start()
+      tone.stop(ctx.currentTime + 0.35)
+      const samples = new Float32Array(analyser.fftSize)
+      let peak = 0
+      for (let i = 0; i < 50; i++) {
+        await new Promise(r => setTimeout(r, 40))
+        analyser.getFloatTimeDomainData(samples)
+        for (const x of samples) peak = Math.max(peak, Math.abs(x))
+      }
+      onShowToast(peak > 0.002 ? 'PC mic input detected. Peak ' + Math.round(20 * Math.log10(peak)) + ' dBFS.' : 'No clear PC mic signal. Check the input and try speaking.')
+    } catch {
+      onShowToast('Microphone test unavailable. Check Windows permissions.')
+    } finally {
+      stream?.getTracks().forEach(t => t.stop())
+      await ctx?.close().catch(() => {})
+      setTesting(false)
+    }
+  }
   const [manualIp, setManualIp] = useState('')
   const [ipError, setIpError] = useState<string | null>(null)
   const [diag, setDiag] = useState<DiagnosticsInfo | null>(null)
   const [loadingDiag, setLoadingDiag] = useState(false)
   const [checkingUpdates, setCheckingUpdates] = useState(false)
   const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
-    version: '3.0.0',
+    version: '3.0.4',
     isStore: false,
   })
   const [vcamStatus, setVcamStatus] = useState<{
@@ -72,13 +146,56 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
   } | null>(null)
 
   const connected = device?.status === 'DEVICE CONNECTED'
-  const resolvedTheme = config.theme === 'light' ? 'light' : 'dark'
+  const resolvedTheme = ['light','system'].includes(config.theme) ? config.theme : 'dark'
+  const [query,setQuery] = useState('')
+  const [jump,setJump] = useState<{label:string} | null>(null)
+  const finder = React.useRef<HTMLInputElement>(null)
+  const results = destinations.filter(([section,label,keywords]) => {
+    const text = [categoryName(section),label,keywords].join(' ').toLowerCase()
+    return query.trim().toLowerCase().split(/\s+/).every(word=>text.includes(word))
+  })
+  const visit = ([section,label]:typeof destinations[number]) => {
+    setQuery('')
+    onSelectSection(section)
+    setJump({label})
+  }
+  const dialog = React.useRef<HTMLDialogElement>(null)
+  const content = React.useRef<HTMLElement>(null)
+  React.useLayoutEffect(() => {
+    const el = dialog.current!
+    const trigger = document.querySelector<HTMLButtonElement>('.menu-trigger')
+    el.showModal()
+    el.querySelector<HTMLButtonElement>('[aria-current]')?.focus()
+    return () => {
+      el.close()
+      if (document.activeElement === document.body) trigger?.focus()
+    }
+  }, [])
+  React.useLayoutEffect(() => { content.current?.scrollTo(0,0) }, [activeSection])
+
+  React.useLayoutEffect(()=>{
+    if (!jump || !content.current) return
+    const target = Array.from(content.current.querySelectorAll<HTMLElement>('h3,summary,button,h2'))
+      .find(el=>el.textContent?.trim().toLowerCase().startsWith(jump.label.toLowerCase()))
+    const row = target?.closest<HTMLElement>('.settings-row,details') ?? target
+    if (!row) return
+    if (row instanceof HTMLDetailsElement) row.open=true
+    row.scrollIntoView({block:'center'})
+    row.classList.add('found-setting')
+    const active = dialog.current?.querySelector<HTMLButtonElement>('[aria-current]')
+    active?.focus({preventScroll:true})
+    active?.scrollIntoView({block:'nearest'})
+    const timer=window.setTimeout(()=>row.classList.remove('found-setting'),1800)
+    return ()=>{window.clearTimeout(timer);row.classList.remove('found-setting')}
+  },[jump])
 
   const loadDiag = async () => {
     setLoadingDiag(true)
     try {
       const res = await window.omniApi.getDiagnostics(device?.deviceId || undefined)
       setDiag(res)
+    } catch {
+      setDiag(null)
     } finally {
       setLoadingDiag(false)
     }
@@ -89,7 +206,7 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
   }, [])
 
   useEffect(() => {
-    if (activeSection === 'Diagnostics' || activeSection === 'Devices') {
+    if (activeSection === 'Performance' || activeSection === 'Diagnostics' || activeSection === 'Devices') {
       loadDiag()
       window.omniApi.getVirtualCamStatus().then(setVcamStatus).catch(() => {})
     }
@@ -132,84 +249,89 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
     }
   }
 
+  const choice = (title: string, help: string, current: string | number, values: [string | number,string][], change: (value: string) => void) => (
+    <label className="settings-row">
+      <div><h3>{title}</h3><p>{help}</p></div>
+      <select aria-label={title} className="sel" style={{width:165,flexShrink:0}} value={current} onChange={e => change(e.target.value)}>
+        {values.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </label>
+  )
+  const rates: [number,string][] = [15,24,30,60].map(n => [n,n + ' fps'])
+  const bitrates: [number,string][] = [4,6,8,10,12,16,24,32,48,64,80].map(n => [n,n + ' Mbps'])
+  const sizes: [string,string][] = [['3840x2160','4K · 3840×2160'],['2560x1440','1440p · 2560×1440'],['1920x1080','1080p · 1920×1080'],['1536x864','Wide · 1536×864'],['1600x1200','4:3 · 1600×1200'],['1280x720','720p · 1280×720'],['640x480','480p · 640×480']]
+  const presets = [
+    {name:'Compact',rate:8,detail:'Smaller files'},
+    {name:'Balanced',rate:16,detail:'Everyday recording'},
+    {name:'High',rate:32,detail:'Fast movement'},
+    {name:'Maximum',rate:80,detail:'Most detail'},
+  ]
+  const preset = presets.find(x => x.rate === (config.pcMbps ?? 16) && x.rate === (config.cameraMbps ?? 16) && x.rate === parseInt(config.videoBitRate))
   return (
-    <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
-      {/* COLLAPSIBLE 288px SETTINGS NAV SIDEBAR */}
-      {sidebarOpen && (
-        <aside className="context-sidebar" style={{ padding: '16px 12px' }}>
-          <h1
-            style={{
-              margin: '0 0 12px 8px',
-              fontSize: 21,
-              fontWeight: 700,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Settings
-          </h1>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {SECTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="settings-nav-row"
-                aria-current={activeSection === s ? 'true' : undefined}
-                onClick={() => onSelectSection(s)}
-              >
-                <SettingsCategoryIcon section={s} active={activeSection === s} />
-                <span>{s}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
-      )}
-
-      {/* RIGHT SETTINGS CONTENT */}
-      <main
-        id="settings-page"
-        className="scroll"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
-          padding: '22px 32px 32px',
-          background: 'var(--surface)',
-        }}
-      >
-        {!sidebarOpen && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-            {SECTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`btn ${activeSection === s ? 'primary' : ''}`}
-                onClick={() => onSelectSection(s)}
-                style={{ height: 30 }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div style={{ maxWidth: 720, display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <dialog ref={dialog} className="preferences" aria-label="Settings"
+      onCancel={onDismiss} onKeyDown={e=>{
+        e.stopPropagation()
+        if (e.key==='Escape' && query) {e.preventDefault();setQuery('');finder.current?.focus()}
+        if (e.ctrlKey && e.key.toLowerCase()==='f') {e.preventDefault();finder.current?.focus();finder.current?.select()}
+      }}>
+      <nav aria-label="Settings categories">
+        <h1>Settings</h1>
+        <label className="settings-find">
+          <Search size={14}/>
+          <input ref={finder} type="search" aria-label="Find a setting" placeholder="Find a setting" title="Find a setting (Ctrl+F)"
+            value={query} onChange={e=>setQuery(e.target.value)}
+            onKeyDown={e=>{
+              if (e.key==='Enter' && query.trim() && results.length) {e.preventDefault();visit(results[0])}
+            }}/>
+        </label>
+        {query.trim() ? <>
+          {!results.length && <p className="setting-hint" role="status">No matches. Try “camera” or “audio”.</p>}
+          {results.map(dest=><button key={dest[0]+dest[1]} className="setting-result" onClick={()=>visit(dest)}>
+            {dest[1]}<small>{categoryName(dest[0])}</small>
+          </button>)}
+        </> : SECTIONS.map(s => {
+          const Icon = icons[s]
+          return <button key={s} className="settings-nav-row" aria-current={activeSection===s || undefined}
+            onClick={()=>{setJump(null);onSelectSection(s)}}>
+            <Icon size={17}/>{categoryName(s)}
+          </button>
+        })}
+      </nav>
+      <button className="pref-close" aria-label="Close settings" onClick={onDismiss}><X size={18}/></button>
+      <main ref={content} id="settings-page" className="scroll">
+        <div className="pref-body">
+          {activeSection==='Profiles' && <CameraProfiles config={config} update={onUpdateConfig}
+            sizes={sizes} rates={rates} bitrates={bitrates} notify={onShowToast}/>}
+          {activeSection==='Performance' && <>
+            <header className="setting-intro"><h2>Performance</h2><p>Changes apply to your next PC screen recording.</p></header>
+            <div className="settings-flat-list">
+              <div className="settings-row">
+                <div><h3>Automatic encoder</h3><p>{loadingDiag ? 'Checking hardware...' : diag?.bestEncoder.displayName || 'Detection unavailable'}</p></div>
+                <button className="btn" disabled={loadingDiag} onClick={loadDiag}>Check again</button>
+              </div>
+              {choice('PC video encoding','Automatic uses a supported hardware encoder when available. Software uses more CPU.',config.pcEncoder ?? 'auto',
+                [['auto','Automatic'],['cpu','Software (CPU)']],v=>onUpdateConfig({pcEncoder:v==='cpu'?'cpu':'auto'}))}
+            </div>
+            <button className="quality-jump" onClick={()=>onSelectSection('Diagnostics')}>View diagnostics <span>&rsaquo;</span></button>
+          </>}
           {/* GENERAL */}
           {activeSection === 'General' && (
             <>
               <div>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                <h2>
                   General
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
-                  Manage appearance, local storage and live preview.
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                  Choose your theme and where recordings are stored.
                 </p>
               </div>
 
               <div className="settings-flat-list">
                 <div className="settings-row">
-                  <div>
+                  <Palette size={18}/>
+                  <div style={{flex:1}}>
                     <h3>Appearance</h3>
-                    <p>Switch between Dark and Light desktop themes.</p>
+                    <p>Choose how OmniCapture looks.</p>
                   </div>
                   <select
                     className="sel"
@@ -217,16 +339,18 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                     aria-label="Appearance theme"
                     value={resolvedTheme}
                     onChange={(e) =>
-                      onUpdateConfig({ theme: e.target.value as 'dark' | 'light' })
+                      onUpdateConfig({ theme: e.target.value as AppConfig['theme'] })
                     }
                   >
+                    <option value="system">System</option>
                     <option value="dark">Dark</option>
                     <option value="light">Light</option>
                   </select>
                 </div>
 
                 <div className="settings-row">
-                  <div>
+                  <Folder size={18}/>
+                  <div style={{flex:1}}>
                     <h3>Recording folder</h3>
                     <p>PC and phone recordings are saved locally ({formatFolderShort(config.recordingsDir)}).</p>
                   </div>
@@ -245,25 +369,11 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                 </div>
 
                 <div className="settings-row">
-                  <div>
-                    <h3>Show live window during recording</h3>
-                    <p>Open the live preview alongside the recording.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.showPreviewDuringRecord}
-                    onChange={(e) =>
-                      onUpdateConfig({ showPreviewDuringRecord: e.target.checked })
-                    }
-                  />
-                </div>
-
-                <div className="settings-row">
-                  <div>
+                  <RefreshCw size={18}/>
+                  <div style={{flex:1}}>
                     <h3>Updates &amp; version</h3>
                     <p>
-                      OmniCapture v{appInfo.version} ·{' '}
+                      OmniCapture v{appInfo.version} · Revision 20 ·{' '}
                       {appInfo.isStore ? 'Microsoft Store package' : 'Desktop package'}
                     </p>
                   </div>
@@ -286,7 +396,8 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                 </div>
 
                 <div className="settings-row">
-                  <div>
+                  <Shield size={18}/>
+                  <div style={{flex:1}}>
                     <h3>Privacy &amp; permissions</h3>
                     <p>All video, camera, and audio processing stays strictly on your PC.</p>
                   </div>
@@ -302,168 +413,65 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
             </>
           )}
 
-          {/* CAPTURE */}
-          {activeSection === 'Capture' && (
-            <>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
-                  Capture
-                </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
-                  Set recording defaults and phone mirroring behavior.
-                </p>
-              </div>
-
-              <div className="settings-flat-list">
-                <div className="settings-row">
-                  <div>
-                    <h3>Default format</h3>
-                    <p>MKV helps recover a file after an unexpected interruption.</p>
-                  </div>
-                  <select
-                    className="sel"
-                    style={{ width: 140 }}
-                    value={config.defaultFormat}
-                    onChange={(e) =>
-                      onUpdateConfig({ defaultFormat: e.target.value as 'mp4' | 'mkv' })
-                    }
-                  >
-                    <option value="mp4">MP4</option>
-                    <option value="mkv">MKV</option>
-                  </select>
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>Mirror max resolution</h3>
-                    <p>Maximum long-edge dimension for phone mirroring.</p>
-                  </div>
-                  <select
-                    className="sel"
-                    style={{ width: 140 }}
-                    value={config.maxSize}
-                    onChange={(e) => onUpdateConfig({ maxSize: Number(e.target.value) })}
-                  >
-                    <option value={1080}>1080p</option>
-                    <option value={1440}>1440p</option>
-                    <option value={720}>720p</option>
-                    <option value={0}>Original</option>
-                  </select>
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>Video bitrate</h3>
-                    <p>Higher bitrates improve quality and increase file size.</p>
-                  </div>
-                  <select
-                    className="sel"
-                    style={{ width: 140 }}
-                    value={config.videoBitRate}
-                    onChange={(e) => onUpdateConfig({ videoBitRate: e.target.value })}
-                  >
-                    <option value="4M">4 Mbps</option>
-                    <option value="8M">8 Mbps</option>
-                    <option value="12M">12 Mbps</option>
-                    <option value="16M">16 Mbps</option>
-                  </select>
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>UHID hardware mouse</h3>
-                    <p>Compatibility option for remote touch and mouse input across Android phones.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.uhidBypass}
-                    onChange={(e) => onUpdateConfig({ uhidBypass: e.target.checked })}
-                  />
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>Phone screen off during capture</h3>
-                    <p>Keep the phone display dark while capture is running.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.screenOffCamera}
-                    onChange={(e) =>
-                      onUpdateConfig({
-                        screenOffCamera: e.target.checked,
-                        screenOffMirror: e.target.checked,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </>
-          )}
+          {activeSection === 'Camera' && <>
+            <header className="setting-intro"><h2>Camera</h2><p>Choose the phone camera and the quality you want it to deliver.</p></header>
+            <div className="settings-flat-list">
+              {choice('Lens','Use the front or rear camera.',config.defaultCameraFacing,[['back','Rear'],['front','Front']],v=>onUpdateConfig({defaultCameraFacing:v as 'back'|'front',cameraManual:null}))}
+              {choice('Resolution','Try Wide at 30 fps for fine detail. It crops the centre of 1600×1200 to 16:9. Choose 4:3 for the full frame.',config.defaultCameraSize || '1920x1080',sizes,v=>onUpdateConfig({defaultCameraSize:v,cameraManual:null}))}
+              {choice('Camera frame rate','30 fps is a reliable starting point for dual recording.',config.defaultCameraFps,rates,v=>onUpdateConfig({defaultCameraFps:+v,cameraManual:null}))}
+              {choice('Camera bitrate','Higher targets retain more detail in motion.',config.cameraMbps ?? 16,bitrates,v=>onUpdateConfig({cameraMbps:+v}))}
+              {choice('Rotation','Rotate the camera view and virtual webcam.',config.cameraRotation ?? 0,[[0,'0°'],[90,'90°'],[180,'180°'],[270,'270°']],v=>{
+                const cameraRotation=Number(v) as 0|90|180|270
+                onUpdateConfig({cameraRotation})
+                window.omniApi.setVirtualCamRotation(cameraRotation)
+              })}
+              {choice('If unavailable','Require target checks the resolution and at least 90% of the requested fps before starting.',config.strictCamera ? 'strict':'auto',[['auto','Adapt and warn'],['strict','Require target']],v=>onUpdateConfig({strictCamera:v==='strict'}))}
+              <label className="settings-row"><div><h3>Turn phone screen off</h3><p>Applies to camera-only sessions.</p></div>
+                <input type="checkbox" className="sw" checked={config.screenOffCamera} onChange={e=>onUpdateConfig({screenOffCamera:e.target.checked})}/>
+              </label>
+            </div>
+            <LensTools key={[device?.deviceId,config.defaultCameraFacing,config.defaultCameraSize,config.defaultCameraFps].join('/')} id={device?.deviceId} config={config} update={onUpdateConfig}/>
+            <div className="settings-callout">Changing lens, size or fps restores automatic controls. Check live resolution and fps in Capture. Camera capabilities are listed in Diagnostics. Changes apply to the next stream.</div>
+          </>}
+          {activeSection === 'Capture' && <>
+            <header className="setting-intro"><h2>Recording quality</h2><p>Set bitrate targets together or fine-tune each source. Resolution and frame rate stay independent.</p></header>
+            <div className="quality-presets">{presets.map(x=><button key={x.name} aria-pressed={preset===x}
+              onClick={()=>onUpdateConfig({cameraMbps:x.rate,pcMbps:x.rate,videoBitRate:x.rate+'M'})}>
+              <strong>{x.name}</strong><span>{x.rate} Mbps</span><small>{x.detail}</small>
+            </button>)}</div>
+            <div className="setting-hint">{preset?.name ?? 'Custom'} · PC {config.pcMbps ?? 16} / Camera {config.cameraMbps ?? 16} / Phone display {parseInt(config.videoBitRate)} Mbps. Actual rates depend on content and hardware.</div>
+            <div className="settings-flat-list">
+              {choice('File format','Applies to new recordings.',config.defaultFormat,[['mp4','MP4'],['mkv','MKV']],v=>onUpdateConfig({defaultFormat:v as 'mp4'|'mkv'}))}
+              {choice('PC frame rate','Captures at the desktop’s native resolution.',config.defaultPcFps,rates,v=>onUpdateConfig({defaultPcFps:+v}))}
+              {choice('PC bitrate','Target for the desktop encoder.',config.pcMbps ?? 16,bitrates,v=>onUpdateConfig({pcMbps:+v}))}
+              {choice('Phone display size','Limit the longest edge or keep the native size.',config.maxSize,[[0,'Native'],[720,'720 px'],[1080,'1080 px'],[1200,'1200 px'],[1440,'1440 px'],[1920,'1920 px'],[2560,'2560 px']],v=>onUpdateConfig({maxSize:+v}))}
+              {choice('Phone display fps','Dual phone capture is limited to 30 fps.',config.maxFps,rates,v=>onUpdateConfig({maxFps:+v}))}
+              {choice('Phone display bitrate','Target for Android screen recording.',parseInt(config.videoBitRate),bitrates,v=>onUpdateConfig({videoBitRate:v+'M'}))}
+            </div>
+            <button className="quality-jump" onClick={()=>onSelectSection('Camera')}>Configure camera quality <span>›</span></button>
+          </>}
 
           {/* AUDIO */}
           {activeSection === 'Audio' && (
             <>
               <div>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                <h2>
                   Audio
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
-                  Choose the audio sources included in PC and phone recordings.
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                  Use the input switches in Capture. Test your Windows microphone here.
                 </p>
               </div>
 
-              <div className="settings-flat-list">
-                <div className="settings-row">
-                  <div>
-                    <h3>PC microphone</h3>
-                    <p>Capture voice input from your default Windows microphone.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.capturePcMicInRecord !== false}
-                    onChange={(e) =>
-                      onUpdateConfig({ capturePcMicInRecord: e.target.checked })
-                    }
-                  />
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>Phone microphone</h3>
-                    <p>Include live microphone audio with the phone camera feed.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.captureMicInCamera}
-                    onChange={(e) => onUpdateConfig({ captureMicInCamera: e.target.checked })}
-                  />
-                </div>
-
-                <div className="settings-row">
-                  <div>
-                    <h3>Device playback audio</h3>
-                    <p>Include internal screen-recording audio on Android 11 or later.</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="sw"
-                    checked={config.captureAudioInScreenRecord}
-                    onChange={(e) =>
-                      onUpdateConfig({ captureAudioInScreenRecord: e.target.checked })
-                    }
-                  />
-                </div>
-              </div>
-
+              <AudioTools config={config} update={onUpdateConfig}/>
               <div className="settings-callout">
+                <button type="button" className="btn" disabled={testing} onClick={testMic}>
+                  {testing ? 'Listening… speak now' : 'Test PC mic with beep'}
+                </button>
+                <p>Plays a brief beep and measures input for two seconds. No audio is saved.</p>
                 <strong>Audio routing notice</strong>
                 <div style={{ marginTop: 3, color: 'var(--muted)', fontSize: 11.5 }}>
-                  Audio toggles stay synced with the Capture sidebar and take effect on your next recording.
+                  Phone playback goes to the display file. The phone mic goes to the camera file. Check Library for recorded tracks. Android and individual apps may restrict capture.
                 </div>
               </div>
             </>
@@ -473,10 +481,10 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
           {activeSection === 'Devices' && (
             <>
               <div>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                <h2>
                   Devices &amp; Wi-Fi ADB
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
                   Connect an Android phone and manage its camera connection.
                 </p>
               </div>
@@ -512,6 +520,9 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
               </div>
 
               <div className="settings-flat-list">
+                <label className="settings-row"><div><h3>UHID mouse</h3><p>Hardware input for compatible Android devices.</p></div>
+                  <input type="checkbox" className="sw" checked={config.uhidBypass} onChange={e=>onUpdateConfig({uhidBypass:e.target.checked})}/>
+                </label>
                 <div className="settings-row">
                   <div>
                     <h3>
@@ -629,24 +640,28 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
           {activeSection === 'Shortcuts' && (
             <>
               <div>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                <h2>
                   Shortcuts
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
-                  Studio commands and live scrcpy hotkeys. Use the left Alt key.
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                  Shortcuts apply to the current page. Use the left Alt key for phone controls.
                 </p>
               </div>
 
               <div className="settings-flat-list">
                 {[
-                  { title: 'Start or stop recording', sub: '', keys: 'Ctrl + R' },
-                  { title: 'Pause mirror or camera stream', sub: '', keys: 'Alt + Z' },
-                  { title: 'Resume stream', sub: '', keys: 'Alt + Shift + Z' },
+                  { title: 'Capture / Library', sub: 'Outside text fields', keys: '1 / 2' },
+                  { title: 'Keyboard shortcuts', sub: '', keys: 'Ctrl + /' },
+                  { title: 'Find a setting', sub: 'In Settings', keys: 'Ctrl + F' },
+                  { title: 'Save preview as PNG', sub: 'In Capture', keys: 'Ctrl + Shift + S' },
+                  { title: 'Start or stop recording', sub: 'In Capture', keys: 'Ctrl + R' },
+                  { title: 'Pause or resume recording', sub: 'When available in Capture', keys: 'Ctrl + Shift + P' },
+                  { title: 'Open settings', sub: 'From Capture or Library', keys: 'Ctrl + ,' },
+                  { title: 'Toggle sidebar', sub: '', keys: 'Ctrl + B' },
                   { title: 'Turn phone screen off', sub: 'Keeps recording.', keys: 'Alt + O' },
                   { title: 'Turn phone screen on', sub: '', keys: 'Alt + Shift + O' },
                   { title: 'Toggle fullscreen', sub: '', keys: 'Alt + F' },
                   { title: 'Phone Home / Back / Recents', sub: '', keys: 'Alt + H / B / S' },
-                  { title: 'Rotate device screen', sub: '', keys: 'Alt + R' },
                 ].map((item) => (
                   <div key={item.title} className="settings-row" style={{ minHeight: 48 }}>
                     <div>
@@ -657,6 +672,18 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                   </div>
                 ))}
               </div>
+              <h3>Library</h3>
+              <div className="settings-flat-list">
+                {[
+                  ['Search recordings','Ctrl + F'], ['List / Grid','Ctrl + 1 / 2'],
+                  ['Refresh library','F5 / Ctrl + R'], ['Open recordings folder','Ctrl + Shift + O'],
+                  ['Select visible recordings','Ctrl + A'], ['Select a range','Shift + click'],
+                  ['Play one selection','Enter'], ['Rename one selection','F2'],
+                  ['Delete with confirmation','Delete'], ['Close or clear selection','Esc'],
+                ].map(([label,keys]) => (
+                  <div className="settings-row" key={label}><h3>{label}</h3><kbd>{keys}</kbd></div>
+                ))}
+              </div>
             </>
           )}
 
@@ -665,10 +692,10 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
             <>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+                  <h2>
                     Diagnostics &amp; activity log
                   </h2>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+                  <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
                     Inspect capture tools, phone camera capabilities and engine output.
                   </p>
                 </div>
@@ -695,8 +722,8 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
 
                 <div className="settings-row">
                   <div>
-                    <h3>FFmpeg GPU encoder</h3>
-                    <p>Video encoding for local recordings.</p>
+                    <h3>Automatic PC encoder</h3>
+                    <p>Detected encoder for automatic mode.</p>
                   </div>
                   <span className="badge-pill accent">
                     {diag?.bestEncoder.displayName || 'Detecting…'}
@@ -704,7 +731,7 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 14 }}>
                 <div className="card" style={{ padding: 14 }}>
                   <h4 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 700 }}>
                     Camera2 sensors
@@ -808,6 +835,7 @@ export const SettingsStudioView: React.FC<SettingsStudioViewProps> = ({
           )}
         </div>
       </main>
-    </div>
+      {toast && <div role="status" className="pref-toast">{toast}</div>}
+    </dialog>
   )
 }

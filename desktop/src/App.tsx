@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { NavigationRail } from './components/NavigationRail'
-import { SpotlightTour, TourStep } from './components/SpotlightTour'
+import { ConnectionGuide } from './components/ConnectionGuide'
+import './guidance.css'
+import { SpotlightTour } from './components/SpotlightTour'
 import { DesktopMenuAction, StudioTitleBar } from './components/StudioTitleBar'
 import {
   ActionResult,
@@ -10,6 +12,7 @@ import {
   NavTab,
   PreflightResult,
   RecordingItem,
+  VirtualCamStatus,
 } from './types'
 import { CaptureStudioView } from './views/CaptureStudioView'
 import { LibraryStudioView } from './views/LibraryStudioView'
@@ -18,8 +21,11 @@ import { SettingsSection, SettingsStudioView } from './views/SettingsStudioView'
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('capture')
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('General')
-  const [libraryViewMode, setLibraryViewMode] = useState<'list' | 'grid'>('list')
+  const [libraryViewMode, setLibraryViewMode] = useState<'list' | 'grid'>(() =>
+    localStorage.getItem('library.view') === 'grid' ? 'grid' : 'list')
+  useEffect(() => { localStorage.setItem('library.view', libraryViewMode) }, [libraryViewMode])
   const [selectedRecordingPath, setSelectedRecordingPath] = useState('')
 
   const [config, setConfig] = useState<AppConfig | null>(null)
@@ -28,6 +34,8 @@ export function App() {
   const [recordings, setRecordings] = useState<RecordingItem[]>([])
   const [diskFreeBytes, setDiskFreeBytes] = useState(0)
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [webcam, setWebcam] = useState<VirtualCamStatus | null>(null)
+  const [preparing, setPreparing] = useState(false)
   const [isScanning, setIsScanning] = useState(false)
   const [isMaximized, setIsMaximized] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
@@ -39,15 +47,17 @@ export function App() {
   const [helpModalOpen, setHelpModalOpen] = useState(false)
   const [aboutModalOpen, setAboutModalOpen] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
-  const [onboardingStep, setOnboardingStep] = useState(0)
+  const [scanFailed,setScanFailed] = useState(false)
   const [appInfo, setAppInfo] = useState<{ version: string; isStore: boolean }>({
-    version: '3.0.1',
+    version: '3.0.4',
     isStore: false,
   })
 
+  const toastTimer = React.useRef<number>()
   const showToast = useCallback((msg: string) => {
+    window.clearTimeout(toastTimer.current)
     setToastMsg(msg)
-    window.setTimeout(() => {
+    toastTimer.current = window.setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev))
     }, 3200)
   }, [])
@@ -57,6 +67,9 @@ export function App() {
     try {
       const res = await window.omniApi.getDeviceStatus()
       setDevice(res)
+      setScanFailed(false)
+    } catch {
+      setScanFailed(true)
     } finally {
       if (!silent) setIsScanning(false)
     }
@@ -75,7 +88,6 @@ export function App() {
     window.omniApi.getConfig().then((cfg) => {
       setConfig(cfg)
       if (!cfg.onboardingCompleted) {
-        setOnboardingStep(0)
         setOnboardingOpen(true)
       }
     })
@@ -86,16 +98,43 @@ export function App() {
     refreshDevice()
     refreshRecordings()
 
+    window.omniApi.getVirtualCamStatus().then(setWebcam).catch(() => {})
+    const offCamera = window.omniApi.onVirtualCamChange(setWebcam)
     const offWin = window.omniApi.onWindowState(setIsMaximized)
     const offSess = window.omniApi.onSessionsUpdate((next) => {
       setSessions(next)
       refreshRecordings()
     })
     const offLog = window.omniApi.onLog((entry) => {
+      if ((entry.source === 'stream' || entry.source === 'recorder') &&
+          /Windows playback|Low disk space|Phone .*audio|recording source disconnected|No fresh keyframe|Recording interrupted/.test(entry.message)) {
+        showToast(entry.message)
+      }
+      if (entry.source === 'vcam' && entry.level === 'error') showToast(entry.message)
       setLogs((prev) => [...prev.slice(-150), entry])
     })
 
     const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || document.fullscreenElement || document.querySelector('dialog[open], [aria-modal="true"], .lib-dialog')) return
+      if (e.repeat || e.altKey || e.shiftKey) return
+      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault()
+        setSettingsSection('Shortcuts')
+        setSettingsOpen(true)
+        return
+      }
+      if (!e.ctrlKey && !e.metaKey && (e.key === '1' || e.key === '2')) {
+        if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select, video'))) return
+        e.preventDefault()
+        setActiveTab(e.key === '1' ? 'capture' : 'library')
+        if (e.key === '2') void refreshRecordings()
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault()
+        setSettingsOpen(true)
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
         setSidebarOpen((open) => !open)
@@ -105,6 +144,7 @@ export function App() {
 
     const poll = window.setInterval(() => refreshDevice(true), 4000)
     return () => {
+      offCamera()
       offWin()
       offSess()
       offLog()
@@ -114,9 +154,19 @@ export function App() {
   }, [refreshDevice, refreshRecordings])
 
   useEffect(() => {
-    const themeAttr = config?.theme === 'light' ? 'light' : 'dark'
-    document.documentElement.dataset.theme = themeAttr
+    const system = window.matchMedia('(prefers-color-scheme: light)')
+    const sync = () => {
+      const light = config?.theme === 'system' ? system.matches : config?.theme === 'light'
+      document.documentElement.dataset.theme = light ? 'light' : 'dark'
+    }
+    sync()
+    system.addEventListener('change', sync)
+    return () => system.removeEventListener('change', sync)
   }, [config?.theme])
+
+  useEffect(() => {
+    if (settingsOpen && (wifiModalOpen || helpModalOpen || aboutModalOpen || onboardingOpen)) setSettingsOpen(false)
+  }, [settingsOpen, wifiModalOpen, helpModalOpen, aboutModalOpen, onboardingOpen])
 
   const handleAction = async (promise: Promise<ActionResult<unknown>>) => {
     const res = await promise
@@ -146,6 +196,18 @@ export function App() {
     Boolean(config) &&
     (config?.captureMode === 'pc-screen' || device?.status === 'DEVICE CONNECTED')
 
+  const startTour = () => {
+    setHelpModalOpen(false)
+    setOnboardingOpen(true)
+  }
+  const finishTour = (guide=false) => {
+    setOnboardingOpen(false)
+    if (!config?.onboardingCompleted) void handleUpdateConfig({onboardingCompleted:true})
+    if (guide) setHelpModalOpen(true)
+  }
+  const demoOnly = onboardingOpen && (!config?.onboardingCompleted || activeTab==='library') &&
+    !isRecording && !preparing && !webcam?.active
+
   const handleMenuAction = async (action: DesktopMenuAction) => {
     if (action === 'go-capture') {
       setActiveTab('capture')
@@ -153,7 +215,7 @@ export function App() {
       setActiveTab('library')
       refreshRecordings()
     } else if (action === 'go-settings') {
-      setActiveTab('settings')
+      setSettingsOpen(true)
     } else if (action === 'toggle-sidebar') {
       setSidebarOpen((prev) => !prev)
     } else if (action === 'toggle-record') {
@@ -174,13 +236,13 @@ export function App() {
       window.dispatchEvent(new CustomEvent('omni:library-delete'))
     } else if (action === 'settings-capture') {
       setSettingsSection('Capture')
-      setActiveTab('settings')
+      setSettingsOpen(true)
     } else if (action === 'settings-audio') {
       setSettingsSection('Audio')
-      setActiveTab('settings')
+      setSettingsOpen(true)
     } else if (action === 'settings-general') {
       setSettingsSection('General')
-      setActiveTab('settings')
+      setSettingsOpen(true)
     } else if (action === 'fullscreen-preview') {
       if (activeTab !== 'capture') {
         showToast('Open Capture studio to toggle fullscreen preview.')
@@ -195,12 +257,14 @@ export function App() {
       setActiveTab('library')
     } else if (action === 'help-shortcuts') {
       setSettingsSection('Shortcuts')
-      setActiveTab('settings')
+      setSettingsOpen(true)
+    } else if (action === 'demo-tour') {
+      startTour()
     } else if (action === 'help-connection') {
       setHelpModalOpen(true)
     } else if (action === 'help-diagnostics') {
       setSettingsSection('Diagnostics')
-      setActiveTab('settings')
+      setSettingsOpen(true)
     } else if (action === 'check-updates') {
       const res = await window.omniApi.checkForUpdates()
       showToast(res.message)
@@ -281,14 +345,25 @@ export function App() {
           onOpenHelp={() => setHelpModalOpen(true)}
         />
 
-        {activeTab === 'capture' && (
+        {(activeTab === 'capture' || onboardingOpen || isRecording || preparing || webcam?.active) && (
+          <div style={{ display: activeTab === 'capture' || onboardingOpen ? 'contents' : 'none' }}>
           <CaptureStudioView
+            onQuality={() => {
+              setSettingsSection(['pc-screen','phone-screen'].includes(config.captureMode) ? 'Capture' : 'Camera')
+              setSettingsOpen(true)
+            }}
+            webcam={webcam}
+            onWebcamChange={setWebcam}
+            demoOnly={demoOnly}
+            visible={activeTab === 'capture' && !demoOnly}
+            preparing={preparing}
+            onPreparingChange={setPreparing}
             device={device}
-            config={config}
+            config={demoOnly ? {...config,captureMode:'pc-screen'} : config}
             sessions={sessions}
             diskFreeBytes={diskFreeBytes}
             isScanning={isScanning}
-            sidebarOpen={sidebarOpen}
+            sidebarOpen={sidebarOpen || onboardingOpen}
             onRefreshDevice={() => refreshDevice(false)}
             onUpdateConfig={handleUpdateConfig}
             onAction={handleAction}
@@ -302,15 +377,18 @@ export function App() {
             onOpenHelpModal={() => setHelpModalOpen(true)}
             onOpenDevicesSettings={() => {
               setSettingsSection('Devices')
-              setActiveTab('settings')
+              setSettingsOpen(true)
             }}
             onShowToast={showToast}
           />
+          </div>
         )}
 
         {activeTab === 'library' && (
+          <div style={{display:onboardingOpen?'none':'contents'}}>
           <LibraryStudioView
-            recordings={recordings}
+            covered={settingsOpen || helpModalOpen || aboutModalOpen || onboardingOpen || wifiModalOpen}
+            recordings={recordings.filter(file => !sessions.some(session => session.outputFiles.includes(file.path)))}
             recordingsDir={config.recordingsDir}
             diskFreeBytes={diskFreeBytes}
             sidebarOpen={sidebarOpen}
@@ -323,14 +401,16 @@ export function App() {
             onGoToCapture={() => setActiveTab('capture')}
             onAction={handleAction}
           />
+          </div>
         )}
 
-        {activeTab === 'settings' && (
+        {settingsOpen && (
           <SettingsStudioView
             config={config}
             device={device}
             logs={logs}
-            sidebarOpen={sidebarOpen}
+            onDismiss={() => setSettingsOpen(false)}
+            toast={toastMsg}
             activeSection={settingsSection}
             onSelectSection={setSettingsSection}
             onClearLogs={() => setLogs([])}
@@ -344,7 +424,7 @@ export function App() {
 
       {/* WI-FI ADB CONNECT MODAL */}
       {wifiModalOpen && (
-        <div
+        <div role="dialog" aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -365,7 +445,7 @@ export function App() {
             <span className="cap" style={{ color: 'var(--accent)' }}>
               Wireless ADB
             </span>
-            <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Connect over Wi-Fi</h3>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Connect over Wi-Fi</h3>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
               Enter your Android device’s local IP address and ADB port (same network required).
             </p>
@@ -391,7 +471,7 @@ export function App() {
                 onClick={() => {
                   setWifiModalOpen(false)
                   setSettingsSection('Devices')
-                  setActiveTab('settings')
+                  setSettingsOpen(true)
                 }}
               >
                 Open Devices
@@ -404,160 +484,18 @@ export function App() {
         </div>
       )}
 
-      {/* CONNECTION HELP MODAL */}
-      {helpModalOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(10, 11, 14, 0.72)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 80,
-          }}
-          onClick={() => setHelpModalOpen(false)}
-        >
-          <div
-            className="card"
-            style={{ width: 560, maxWidth: '94vw', padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="cap" style={{ color: 'var(--accent)' }}>
-              Connection guide
-            </span>
-            <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
-              Connecting an Android phone
-            </h3>
-            <div
-              style={{
-                borderRadius: 10,
-                overflow: 'hidden',
-                border: '1px solid var(--border)',
-                background: '#0B0B10',
-                aspectRatio: '16 / 9',
-              }}
-            >
-              <video
-                src="./guides/android-usb-debugging.mp4"
-                controls
-                autoPlay
-                loop
-                muted
-                playsInline
-                style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
-              />
-            </div>
-            <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--muted)', fontSize: 13, lineHeight: 1.65 }}>
-              <li>Open Settings → About phone and tap Build number 7 times to unlock Developer options.</li>
-              <li>Enable USB debugging under Developer options and connect via USB cable.</li>
-              <li>Unlock your phone and approve the “Allow USB debugging” dialog.</li>
-              <li>On some Android phones (MIUI, HyperOS, ColorOS, or One UI), also enable “USB debugging (Security settings)” or “Disable permission monitoring” if prompted.</li>
-            </ol>
-            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  setHelpModalOpen(false)
-                  setSettingsSection('Devices')
-                  setActiveTab('settings')
-                }}
-              >
-                Open Devices
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setHelpModalOpen(false)
-                  setSettingsSection('Diagnostics')
-                  setActiveTab('settings')
-                }}
-              >
-                View Diagnostics
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setHelpModalOpen(false)
-                  setActiveTab('capture')
-                  setSidebarOpen(true)
-                  setOnboardingStep(0)
-                  setOnboardingOpen(true)
-                }}
-              >
-                Demo tour
-              </button>
-              <button type="button" className="btn" onClick={() => setHelpModalOpen(false)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* FIRST-RUN SPOTLIGHT COACHMARK TOUR */}
-      <SpotlightTour
-        open={onboardingOpen}
-        stepIndex={onboardingStep}
-        steps={
-          [
-            {
-              target: 'vcam-card',
-              title: 'Live Phone Virtual Webcam',
-              description:
-                'Turn this switch On anytime to stream your Android camera into Zoom, Chrome, Edge, Meet, and OBS.',
-              placement: 'right',
-            },
-            {
-              target: 'capture-modes',
-              title: 'Choose Capture Source',
-              description:
-                'Pick PC screen, Phone screen, Camera only, or combined PC + Phone modes.',
-              placement: 'right',
-            },
-            {
-              target: 'stage-toolbar',
-              title: 'Preview Stage Tools',
-              description:
-                'Use these icons for Fit/Fill, Grid, Mirror, Lock, Snapshot, Rotate, and Reconnect.',
-              placement: 'bottom',
-            },
-            {
-              target: 'record-bar',
-              title: 'Local Recording (Ctrl+R)',
-              description:
-                'Start, pause, or stop local MP4/MKV recordings saved directly on your PC.',
-              placement: 'top',
-            },
-            {
-              target: 'nav-rail-main',
-              title: 'Library & Settings',
-              description:
-                'Browse recorded clips in Library or configure themes, audio, devices, and diagnostics in Settings.',
-              placement: 'right',
-            },
-          ] as TourStep[]
-        }
-        onSkip={() => {
-          setOnboardingOpen(false)
-          handleUpdateConfig({ onboardingCompleted: true })
-        }}
-        onNext={() => {
-          if (onboardingStep >= 4) {
-            setOnboardingOpen(false)
-            handleUpdateConfig({ onboardingCompleted: true })
-          } else {
-            setOnboardingStep((s) => s + 1)
-          }
-        }}
-      />
+      {helpModalOpen && <ConnectionGuide device={device} failed={scanFailed} scanning={isScanning}
+        scan={()=>refreshDevice()} close={()=>setHelpModalOpen(false)} tour={startTour}
+        settings={section=>{
+          setHelpModalOpen(false)
+          setSettingsSection(section)
+          setSettingsOpen(true)
+        }}/>}
+      {onboardingOpen && <SpotlightTour finish={finishTour}/>}
 
       {/* ABOUT MODAL */}
       {aboutModalOpen && (
-        <div
+        <div role="dialog" aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -577,9 +515,9 @@ export function App() {
             <span className="cap" style={{ color: 'var(--accent)' }}>
               About
             </span>
-            <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>OmniCapture Desktop</h3>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>OmniCapture Desktop</h3>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>
-              Version {appInfo.version} · {appInfo.isStore ? 'Microsoft Store' : 'Desktop Edition'} ·
+              Version {appInfo.version} · Revision 20 · {appInfo.isStore ? 'Microsoft Store' : 'Desktop Edition'} ·
               Local-only zero-terminal PC &amp; Android screen/camera capture studio. Your
               recordings and streams stay strictly on your PC.
             </p>
@@ -611,12 +549,15 @@ export function App() {
         </div>
       )}
 
-      {toastMsg && (
+      {toastMsg && !settingsOpen && (
         <div
           role="status"
           style={{
             position: 'fixed',
             bottom: 24,
+            maxWidth: 'min(560px,90vw)',
+            overflowWrap: 'anywhere',
+            pointerEvents: 'none',
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'var(--menu-bg)',

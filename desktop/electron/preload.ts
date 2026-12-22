@@ -1,3 +1,4 @@
+import type { VirtualCamStatus } from './services/virtualCamService'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   ActionResult,
@@ -12,6 +13,7 @@ import {
 } from './types'
 
 const api = {
+  cameraProfile:(front:boolean)=>ipcRenderer.invoke('studio:camera',front),
   openStoreUpdates: (): Promise<boolean> => ipcRenderer.invoke('updates:open-store'),
   checkForUpdates: (): Promise<{ ok: boolean; isStore: boolean; message: string }> =>
     ipcRenderer.invoke('updates:check'),
@@ -102,6 +104,10 @@ const api = {
   },
 
   // Recordings
+  mergePair: (display: string, camera: string) => ipcRenderer.invoke('recordings:merge', display, camera),
+  probeRecording: (file: string) => ipcRenderer.invoke('recordings:probe', file),
+  verifyRecording: (file: string) => ipcRenderer.invoke('recordings:verify', file),
+  batchRecordings: (action: string, files: string[]) => ipcRenderer.invoke('recordings:batch', action, files),
   listRecordings: (): Promise<RecordingItem[]> => ipcRenderer.invoke('recordings:list'),
   openRecordingsFolder: (): Promise<void> => ipcRenderer.invoke('recordings:open-folder'),
   showInExplorer: (filePath: string): Promise<void> =>
@@ -116,20 +122,14 @@ const api = {
   // Diagnostics
   getDiagnostics: (deviceId?: string): Promise<DiagnosticsInfo> =>
     ipcRenderer.invoke('diagnostics:get', deviceId),
-  getVirtualCamStatus: (): Promise<{
-    registered: boolean
-    hklmRegistered: boolean
-    obsAvailable: boolean
-    active: boolean
-    deviceName: string
-  }> => ipcRenderer.invoke('vcam:status'),
-  setVirtualCamEnabled: (enabled: boolean): Promise<{
-    registered: boolean
-    hklmRegistered: boolean
-    obsAvailable: boolean
-    active: boolean
-    deviceName: string
-  }> => ipcRenderer.invoke('vcam:set-enabled', enabled),
+  getVirtualCamStatus: (): Promise<VirtualCamStatus> => ipcRenderer.invoke('vcam:status'),
+  setVirtualCamEnabled: (enabled: boolean): Promise<VirtualCamStatus> =>
+    ipcRenderer.invoke('vcam:set-enabled', enabled),
+  onVirtualCamChange: (cb: (status: VirtualCamStatus) => void) => {
+    const listener = (_: unknown, status: VirtualCamStatus) => cb(status)
+    ipcRenderer.on('vcam:changed', listener)
+    return () => ipcRenderer.off('vcam:changed', listener)
+  },
   registerVirtualCamSystem: (): Promise<ActionResult> =>
     ipcRenderer.invoke('vcam:register-system'),
   setVirtualCamRotation: (deg: 0 | 90 | 180 | 270): Promise<ActionResult> =>
@@ -175,6 +175,7 @@ const api = {
       streamId: string
       kind: 'screen' | 'camera'
       status: 'connecting' | 'live' | 'stopped' | 'error'
+      fps?: number
       width?: number
       height?: number
       message?: string

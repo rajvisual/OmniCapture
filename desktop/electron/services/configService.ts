@@ -22,7 +22,10 @@ export function getDefaultConfig(): AppConfig {
     defaultCameraSize: '',
     defaultPcFps: 30,
     maxSize: 1200,
-    videoBitRate: '8M',
+    videoBitRate: '16M',
+    cameraMbps: 16,
+    pcMbps: 16,
+    strictCamera: false,
     maxFps: 60,
     screenOffMirror: false,
     screenOffCamera: false,
@@ -32,7 +35,7 @@ export function getDefaultConfig(): AppConfig {
     capturePcMicInRecord: true,
     captureAudioInScreenRecord: true,
     showPreviewDuringRecord: true,
-    captureMode: 'pc-combined',
+    captureMode: 'pc-screen',
     previewLayout: 'corner',
     cameraRotation: 0,
     onboardingCompleted: false,
@@ -70,6 +73,8 @@ export class ConfigService {
       if (fs.existsSync(this.configPath)) {
         const raw = fs.readFileSync(this.configPath, 'utf-8')
         const parsed = JSON.parse(raw)
+        if (parsed.theme === 'glass') parsed.theme = 'light'
+        delete parsed.glassTransparency
         return { ...defaults, ...parsed }
       }
     } catch {

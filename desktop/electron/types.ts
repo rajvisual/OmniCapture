@@ -1,4 +1,4 @@
-export type ThemeMode = 'dark' | 'light' | 'obsidian' | 'midnight'
+export type ThemeMode = 'dark' | 'light' | 'system' | 'obsidian' | 'midnight'
 
 export type CaptureModeId =
   | 'pc-screen'
@@ -23,7 +23,25 @@ export interface WindowBounds {
   maximized?: boolean
 }
 
+export interface CameraCaps {
+  focus:number
+  isoMin?:number
+  isoMax?:number
+  expMin?:number
+  expMax?:number
+  wb:number[]
+  rates:number[]
+  sizes:{size:string;fps:number}[]
+}
 export interface AppConfig {
+  cameraManual?: {device:string; lens:string; focus:number; iso:number; exposure:number; wb:number} | null
+  sharpness?:number
+  smoothing?:number
+  contrast?:number
+  suppressNoise?:boolean
+  syncMs?:number
+  playbackTrack?:boolean
+  cursorHalo?:boolean
   recordingsDir: string
   defaultFormat: 'mp4' | 'mkv'
   defaultCameraFacing: 'back' | 'front'
@@ -32,6 +50,9 @@ export interface AppConfig {
   defaultPcFps: number
   maxSize: number
   videoBitRate: string
+  cameraMbps?: number
+  pcMbps?: number
+  strictCamera?: boolean
   maxFps: number
   screenOffMirror: boolean
   screenOffCamera: boolean
@@ -46,6 +67,8 @@ export interface AppConfig {
   cameraRotation?: 0 | 90 | 180 | 270
   onboardingCompleted?: boolean
   windowBounds?: WindowBounds
+  pcEncoder?: 'auto' | 'cpu'
+  cameraProfiles?: {name:string; size:string; fps:number; mbps:number}[]
   theme: ThemeMode
 }
 

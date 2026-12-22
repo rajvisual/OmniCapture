@@ -1,3 +1,7 @@
+import {cameraCommand,clamp,imageFilters,soundFilters} from './studio'
+import type {AppConfig} from '../types'
+import { LiveMux } from './liveMux'
+import { startPhoneAudio, PhoneAudio } from './phoneAudio'
 import { ChildProcess, spawn } from 'child_process'
 import fs from 'fs'
 import net from 'net'
@@ -22,29 +26,27 @@ export interface StreamStatusEvent {
   streamId: string
   kind: StreamKind
   status: 'connecting' | 'live' | 'stopped' | 'error'
+  fps?: number
   width?: number
   height?: number
   message?: string
 }
 
 export interface StreamStartOptions {
+  manual?:AppConfig['cameraManual']
   deviceId: string
   cameraFacing?: 'back' | 'front'
   cameraSize?: string
   cameraFps?: number
+  bitrateMbps?: number
   maxSize?: number
   maxFps?: number
   screenOff?: boolean
 }
 
 interface StreamRecorder {
-  id: string
-  outputPath: string
-  proc: ChildProcess
-  wroteHeader: boolean
-  wroteKeyFrame: boolean
-  paused: boolean
-  stopped: boolean
+  mux: LiveMux
+  finish: () => void
 }
 
 interface ActiveStream {
@@ -63,6 +65,9 @@ interface ActiveStream {
   configPacket?: StreamPacketEvent
   lastKeyPacket?: StreamPacketEvent
   recorders: StreamRecorder[]
+  stopAudio?: () => void
+  sampleStart?: number
+  sampleCount: number
 }
 
 const UHID_NAV_ID = 1
@@ -190,6 +195,7 @@ export class ScrcpyStreamService {
       height: 0,
       stopped: false,
       recorders: [],
+      sampleCount: 0,
     }
     this.streams.set(streamId, state)
     this.emitStatus({ streamId, kind, status: 'connecting', message: 'Starting phone stream…' })
@@ -243,12 +249,9 @@ export class ScrcpyStreamService {
         throw new Error(fwd.stderr || fwd.stdout || 'Failed to forward ADB port.')
       }
 
-      const targetBitRate =
-        kind === 'camera' && (opts.cameraSize === '640x480' || opts.cameraSize === '864x480')
-          ? '6000000'
-          : kind === 'camera'
-          ? '8000000'
-          : '16000000'
+      const mbps = Number(opts.bitrateMbps) || 16
+      const targetBitRate = Math.min(80, Math.max(2, Math.round(mbps))) * 1000000
+      this.log('info', kind + ' encoder target ' + targetBitRate / 1000000 + ' Mbps')
 
       const serverArgs = [
         `CLASSPATH=${remoteJarPath}`,
@@ -266,12 +269,22 @@ export class ScrcpyStreamService {
         `video_bit_rate=${targetBitRate}`,
         'power_off_on_close=false',
       ]
-      serverArgs.push('video_codec_options=i-frame-interval=1')
+      // scrcpy otherwise tells MediaCodec 60 fps even for a 30 fps camera.
+      const expectedFps = kind === 'camera' ? opts.cameraFps || 30 : opts.maxFps || 60
+      const sdk = Number((await this.adb.getDeviceProperties(deviceId)).sdkVersion)
+      if (state.stopped) return { ok: false, message: 'Cancelled.' }
+      // Android 7.1+ accepts fractional keyframe intervals. Shorten the wait
+      // for a fresh reference picture on both initial record and resume.
+      const interval = sdk >= 25 ? 'i-frame-interval:float=0.33' : 'i-frame-interval=1'
+      serverArgs.push('video_codec_options=' + interval + ',frame-rate=' + Math.min(60, expectedFps))
 
       if (kind === 'camera') {
         const facing = opts.cameraFacing || 'back'
-        const camSize = opts.cameraSize || '1280x720'
-        const camFps = Math.min(opts.cameraFps || 30, 30)
+        // Use an eight-pixel aligned centre crop for exact 16:9 output.
+        const wide = opts.cameraSize === '1536x864'
+        if (wide) serverArgs.push('crop=1536:864:32:168')
+        const camSize = wide ? '1600x1200' : opts.cameraSize || '1280x720'
+        const camFps = Math.min(opts.cameraFps || 30, 60)
         serverArgs.push(
           'video_source=camera',
           `camera_facing=${facing}`,
@@ -280,10 +293,21 @@ export class ScrcpyStreamService {
         )
       } else {
         serverArgs.push('video_source=display')
-        serverArgs.push(`max_size=${opts.maxSize && opts.maxSize > 0 ? opts.maxSize : 1080}`)
+        serverArgs.push(`max_size=${opts.maxSize ?? 1080}`)
         serverArgs.push(`max_fps=${opts.maxFps || 60}`)
       }
 
+      const m=opts.manual
+      if(kind==='camera' && m && m.device===deviceId && m.lens===opts.cameraFacing) {
+        const size=opts.cameraSize||'1920x1080'
+        if(!/^[0-9]{3,4}x[0-9]{3,4}$/.test(size)||size==='1536x864')throw Error('Manual controls need a native resolution.')
+        const cmd=await cameraCommand(this.bins,deviceId,m.lens==='front')
+        if(state.stopped)return {ok:false,message:'Cancelled.'}
+        const fps=Math.round(clamp(expectedFps,60,1))
+        serverArgs.splice(0,serverArgs.length,...cmd,scid,...size.split('x'),String(fps),String(targetBitRate),
+          String(clamp(m.focus,100,-1)),String(Math.round(clamp(m.iso,100000))),
+          String(Math.floor(clamp(m.exposure,1000/fps)*1000000)),String(Math.round(clamp(m.wb,8,1))))
+      }
       const proc = spawn(this.bins.adbPath, ['-s', deviceId, 'shell', ...serverArgs], {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -338,9 +362,8 @@ export class ScrcpyStreamService {
     if (state.configPacket) {
       this.emitPacket(state.configPacket)
     }
-    if (state.lastKeyPacket) {
-      this.emitPacket(state.lastKeyPacket)
-    }
+    // A late subscriber must wait for the next complete GOP. The cached
+    // keyframe lacks the intervening deltas, and cannot be replayed safely.
     return Boolean(state.configPacket)
   }
 
@@ -429,7 +452,7 @@ export class ScrcpyStreamService {
           finish(null)
         } else if (!state.stopped) {
           const errMsg = getServerErr()
-          const isErr = /ERROR|Exception|CAMERA_IN_USE/i.test(errMsg)
+          const isErr = !state.lastKeyPacket || /ERROR|Exception|CAMERA_IN_USE/i.test(errMsg)
           if (isErr) state.hadError = true
           this.emitStatus({
             streamId: state.streamId,
@@ -518,14 +541,36 @@ export class ScrcpyStreamService {
             data: new Uint8Array(payload),
           }
 
+          if (!isConfig) {
+            if (state.sampleStart === undefined || timestampUs < state.sampleStart) {
+              state.sampleStart = timestampUs
+              state.sampleCount = 0
+            }
+            const span = timestampUs - state.sampleStart
+            if (span >= 1000000) {
+              const fps = Math.round(state.sampleCount * 10000000 / span) / 10
+              this.emitStatus({ streamId: state.streamId, kind: state.kind, status: 'live', width, height, fps })
+              state.sampleStart = timestampUs
+              state.sampleCount = 0
+            }
+            state.sampleCount++
+          }
           if (isConfig) {
             state.configPacket = pkt
+            state.lastKeyPacket = undefined
           } else if (isKeyFrame) {
             state.lastKeyPacket = pkt
           }
 
           if (state.recorders.length > 0) {
-            this.writePacketToRecorders(state, pkt)
+            for (const rec of state.recorders) {
+              try {
+                rec.mux.video(pkt)
+              } catch (err) {
+                this.log('error', 'Recording interrupted: ' + String(err))
+                rec.finish()
+              }
+            }
           }
 
           this.emitPacket(pkt)
@@ -540,14 +585,8 @@ export class ScrcpyStreamService {
     state.stopped = true
     this.streams.delete(streamId)
 
-    for (const rec of state.recorders) {
-      rec.stopped = true
-      try {
-        rec.proc.stdin?.end()
-      } catch {
-        // ignore
-      }
-    }
+    state.stopAudio?.()
+    for (const rec of state.recorders) rec.finish()
     state.recorders = []
 
     try {
@@ -775,171 +814,91 @@ export class ScrcpyStreamService {
     return null
   }
 
-  private writePacketToRecorders(state: ActiveStream, pkt: StreamPacketEvent) {
-    for (const rec of state.recorders) {
-      if (rec.stopped || rec.paused || !rec.proc.stdin || rec.proc.stdin.destroyed || !rec.proc.stdin.writable) {
-        continue
-      }
-      try {
-        if (!rec.wroteHeader) {
-          if (state.configPacket) {
-            rec.proc.stdin.write(Buffer.from(state.configPacket.data))
-            rec.wroteHeader = true
-          } else if (pkt.isConfig) {
-            rec.proc.stdin.write(Buffer.from(pkt.data))
-            rec.wroteHeader = true
-            continue
-          } else {
-            continue
-          }
-        }
-        if (pkt.isConfig) continue
-        if (!rec.wroteKeyFrame) {
-          if (pkt.isKeyFrame) {
-            rec.wroteKeyFrame = true
-          } else if (state.lastKeyPacket) {
-            rec.proc.stdin.write(Buffer.from(state.lastKeyPacket.data))
-            rec.wroteKeyFrame = true
-          } else {
-            continue
-          }
-        }
-        rec.proc.stdin.write(Buffer.from(pkt.data))
-      } catch {
-        // ignore broken pipe
-      }
-    }
+  async prepareAudio(kind: StreamKind, deviceId: string, source?: PhoneAudio) {
+    const stream = this.findStream(kind, deviceId)
+    if (!source || !stream?.lastKeyPacket || stream.recorders.length) return undefined
+    stream.stopAudio?.()
+    const audio = startPhoneAudio(this.bins.adbPath, deviceId, kind, source, msg => this.log('warn', msg))
+    stream.stopAudio = audio.stop
+    return await audio.ready ? audio : undefined
   }
 
   startStreamRecording(
     kind: StreamKind,
     deviceId: string | undefined,
     opts: {
+      cfg?: AppConfig
       outputPath: string
       format: 'mp4' | 'mkv'
-      fps?: number
       rotationDeg?: number
-      audioDevice?: string | null
+      audio?: ReturnType<typeof startPhoneAudio>
+      startMs?: number
     }
   ): { ok: boolean; proc?: ChildProcess; stop?: () => Promise<void>; pause?: () => void; resume?: () => void; message: string } {
-    if (!this.bins.ffmpegPath) {
-      return { ok: false, message: 'FFmpeg not found.' }
-    }
+    if (!this.bins.ffmpegPath) return { ok: false, message: 'FFmpeg not found.' }
     const stream = this.findStream(kind, deviceId)
-    if (!stream || stream.stopped) {
-      return { ok: false, message: `No active ${kind} stream.` }
+    if (!stream?.configPacket || !stream.lastKeyPacket) {
+      opts.audio?.stop()
+      return { ok: false, message: 'Wait for the ' + kind + ' preview to decode, then record again.' }
+    }
+    if (stream.recorders.length || fs.existsSync(opts.outputPath)) {
+      opts.audio?.stop()
+      return { ok: false, message: 'Already recording or filename in use. Try again in a moment.' }
     }
 
-    const inputFps = Math.max(15, Math.min(60, Math.round(opts.fps || 30)))
-    const args = [
-      '-y',
-      '-fflags',
-      '+genpts',
-      '-analyzeduration',
-      '1000000',
-      '-probesize',
-      '500000',
-      '-r',
-      String(inputFps),
-      '-f',
-      'h264',
-      '-i',
-      'pipe:0',
-    ]
-    if (opts.audioDevice) {
-      args.push('-f', 'dshow', '-i', `audio=${opts.audioDevice}`)
-    }
-    args.push('-c:v', 'copy')
-    if (opts.audioDevice) {
-      args.push('-c:a', 'aac', '-b:a', '128k', '-shortest')
-    }
+    const args = ['-n', '-loglevel', 'warning', '-copyts', '-analyzeduration', '3000000',
+      '-probesize', '8000000', '-f', 'flv', '-i', 'pipe:0', '-map', '0:v:0', '-map', '0:a?', '-c', 'copy']
+    const cfg=opts.cfg || {}
+    const picture=kind==='camera'?imageFilters(cfg):''
+    const audio=opts.audio?soundFilters(cfg,kind==='camera'):''
+    if(picture)args.push('-vf',picture,'-c:v','libx264','-preset','ultrafast','-tune','zerolatency',
+      '-crf','17','-fps_mode','passthrough','-enc_time_base','1:1000')
+    if(audio)args.push('-af',audio,'-c:a','aac','-b:a','160k')
     if (opts.rotationDeg && [90, 180, 270].includes(opts.rotationDeg)) {
-      args.push('-metadata:s:v:0', `rotate=${opts.rotationDeg}`)
+      args.push('-metadata:s:v:0', 'rotate=' + opts.rotationDeg)
     }
-    if (opts.format === 'mp4') {
-      args.push('-movflags', '+faststart')
-    } else {
-      args.push('-f', 'matroska')
-    }
+    // Avoid a second whole-file copy at stop, which can exceed the shutdown timeout.
     args.push(opts.outputPath)
-
     const proc = spawn(this.bins.ffmpegPath, args, {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'],
     })
-    proc.on('error', () => {})
-    proc.stdin?.on('error', () => {})
-
-    let lastErr = ''
-    proc.stderr?.on('data', (chunk: Buffer) => {
-      const txt = chunk.toString('utf-8').trim()
-      if (txt) lastErr = txt
-    })
-    proc.on('exit', (code) => {
-      if (code && code !== 0 && lastErr) {
-        this.log('warn', `[rec-${kind}] ffmpeg exited (${code}): ${lastErr}`)
+    const input = proc.stdin
+    input.on('error', err => this.log('warn', 'Recording pipe: ' + err.message))
+    const mux = new LiveMux(b => {
+      if (input.writableLength > 32 * 1024 * 1024) {
+        this.log('error', 'Recording interrupted. Storage cannot keep up with the input.')
+        input.destroy()
+        return
       }
-    })
-
-    const rec: StreamRecorder = {
-      id: `rec-${++this.seq}-${Date.now()}`,
-      outputPath: opts.outputPath,
-      proc,
-      wroteHeader: false,
-      wroteKeyFrame: false,
-      paused: false,
-      stopped: false,
+      if (input.writable && !input.destroyed) input.write(b)
+    }, Boolean(opts.audio), () => performance.now(), opts.startMs)
+    mux.video(stream.configPacket)
+    opts.audio?.attach(mux)
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      opts.audio?.stop()
+      stream.recorders = stream.recorders.filter(r => r !== rec)
+      const stats = mux.finish()
+      this.log('info', kind + ' recording: ' + JSON.stringify(stats))
+      if (opts.audio && !stats.audioFrames) this.log('warn', 'Phone audio missing. Check device permissions and Android version.')
+      if (!stats.frames) this.log('error', 'No fresh keyframe received. Wait for a stable preview and retry.')
+      input.end()
     }
-
-    if (stream.configPacket && proc.stdin && proc.stdin.writable) {
-      try {
-        proc.stdin.write(Buffer.from(stream.configPacket.data))
-        rec.wroteHeader = true
-        if (stream.lastKeyPacket) {
-          proc.stdin.write(Buffer.from(stream.lastKeyPacket.data))
-          rec.wroteKeyFrame = true
-        }
-      } catch {
-        // ignore
-      }
-    }
-
+    const rec = { mux, finish }
     stream.recorders.push(rec)
-
+    proc.once('error', finish)
+    proc.once('exit', finish)
     const stop = async () => {
-      rec.stopped = true
-      stream.recorders = stream.recorders.filter((r) => r.id !== rec.id)
-      try {
-        if (proc.stdin && !proc.stdin.destroyed) {
-          proc.stdin.end()
-        }
-      } catch {
-        // ignore
-      }
-      if (proc.exitCode === null) {
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(() => {
-            proc.off('exit', onExit)
-            resolve()
-          }, 4000)
-          const onExit = () => {
-            clearTimeout(timer)
-            resolve()
-          }
-          proc.once('exit', onExit)
-        })
-      }
+      finish()
+      if (proc.exitCode !== null || proc.signalCode !== null) return
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(() => { proc.off('exit', exited); resolve() }, 10000)
+        const exited = () => { clearTimeout(timer); resolve() }
+        proc.once('exit', exited)
+      })
     }
-
-    const pause = () => {
-      rec.paused = true
-    }
-
-    const resume = () => {
-      rec.wroteKeyFrame = false
-      rec.paused = false
-    }
-
-    return { ok: true, proc, stop, pause, resume, message: 'Live stream recording started.' }
+    return { ok: true, proc, stop, pause: () => mux.pause(), resume: () => mux.resume(), message: 'Waiting for fresh keyframe.' }
   }
 }

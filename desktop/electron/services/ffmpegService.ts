@@ -1,3 +1,5 @@
+import {soundFilters} from './studio'
+import type {AppConfig} from '../types'
 import { ResolvedBinaries, runQuiet } from './binaries'
 
 export interface DetectedEncoder {
@@ -5,9 +7,28 @@ export interface DetectedEncoder {
   displayName: string
 }
 
+export function chooseMicrophone(listing: string, endpoint: string): string | null {
+  const guid = endpoint.match(/\{0\.0\.1\.[^}]+\}\.(\{[a-f0-9-]+\})/i)?.[1]?.toLowerCase()
+  const inputs: { name: string; alias?: string }[] = []
+  let current: { name: string; alias?: string } | undefined
+  for (const line of listing.split(/\r?\n/)) {
+    const device = line.match(/"([^"]+)"\s*\((audio|video)\)/i)
+    if (device) {
+      current = device[2].toLowerCase() === 'audio' ? { name: device[1] } : undefined
+      if (current) inputs.push(current)
+    } else if (current) {
+      const alias = line.match(/Alternative name "([^"]+)"/i)?.[1]
+      if (alias) current.alias = alias
+    }
+  }
+  const match = guid && inputs.find(d => d.alias?.toLowerCase().endsWith(guid))
+  if (match) return match.alias!
+  // With several inputs, never silently record an unrelated microphone.
+  return inputs.length === 1 && (!guid || !inputs[0].alias) ? inputs[0].name : null
+}
+
 export class FfmpegService {
   private cachedEncoder: DetectedEncoder | null = null
-  private cachedAudioDevice: string | null | undefined = undefined
 
   constructor(private bins: ResolvedBinaries) {}
 
@@ -20,26 +41,16 @@ export class FfmpegService {
   }
 
   async detectDefaultAudioInput(): Promise<string | null> {
-    if (this.cachedAudioDevice !== undefined) return this.cachedAudioDevice
-    if (!this.bins.ffmpegPath) {
-      this.cachedAudioDevice = null
-      return null
-    }
-    const res = await runQuiet(
-      this.bins.ffmpegPath,
-      ['-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'],
-      { timeout: 3500 }
-    )
-    const text = `${res.stderr}\n${res.stdout}`
-    for (const line of text.split(/\r?\n/)) {
-      const m = line.match(/"([^"]+)"\s*\(audio\)/i)
-      if (m && m[1]) {
-        this.cachedAudioDevice = m[1]
-        return this.cachedAudioDevice
-      }
-    }
-    this.cachedAudioDevice = null
-    return null
+    if (!this.bins.ffmpegPath) return null
+    // DirectShow enumeration order can change when a headset is plugged in.
+    // Match the Windows default capture endpoint on every new recording.
+    const [devices, endpoint] = await Promise.all([
+      runQuiet(this.bins.ffmpegPath, ['-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'], { timeout: 3500 }),
+      runQuiet('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '[Windows.Media.Devices.MediaDevice,Windows.Media.Devices,ContentType=WindowsRuntime]::GetDefaultAudioCaptureId(0)'],
+        { timeout: 4000 }),
+    ])
+    return chooseMicrophone(devices.stderr + '\n' + devices.stdout, endpoint.stdout)
   }
 
   async getVersion(): Promise<string | null> {
@@ -95,44 +106,60 @@ export class FfmpegService {
     outputFile: string,
     fps = 30,
     drawMouse = true,
-    audioDevice?: string | null
+    audioDevice?: string | null,
+    targetMbps = 16, cfg:Partial<AppConfig> = {}
   ): Promise<string[]> {
-    const encoder = await this.detectBestEncoder()
-    const codec = encoder.codec
+    const codec = cfg.pcEncoder === 'cpu' ? 'libx264' : (await this.detectBestEncoder()).codec
 
-    const args: string[] = [
-      '-y',
-      '-f',
-      'gdigrab',
-      '-framerate',
-      String(fps),
-      '-draw_mouse',
-      drawMouse ? '1' : '0',
-      '-i',
-      'desktop',
-    ]
-
+    const args: string[] = ['-n']
+    // DirectShow can spend hundreds of milliseconds opening the default
+    // device. Open it before GDI starts timestamping frames, and avoid a
+    // second rate probe on the known desktop capture format.
     if (audioDevice) {
-      args.push('-f', 'dshow', '-i', `audio=${audioDevice}`)
+      args.push(
+        '-probesize', '32', '-analyzeduration', '1',
+        '-f', 'dshow', '-audio_buffer_size', '40', '-rtbufsize', '16M',
+        '-i', `audio=${audioDevice}`
+      )
     }
+    args.push(
+      '-probesize', '32', '-fpsprobesize', '0',
+      '-f', 'gdigrab', '-framerate', String(fps),
+      '-draw_mouse', drawMouse ? '1' : '0', '-i', 'desktop'
+    )
 
+    if (cfg.playbackTrack) {
+      args.push('-probesize','32','-analyzeduration','1',
+        '-f','s16le','-ar','48000','-ac','2','-i','OMNI_PLAYBACK')
+    }
+    args.push('-map',audioDevice?'1:v:0':'0:v:0')
+    if(audioDevice)args.push('-map','0:a:0')
+    if(cfg.playbackTrack)args.push('-map',audioDevice?'2:a:0':'1:a:0')
     args.push('-c:v', codec)
+    const rate = Math.max(2, Math.min(80, Math.round(targetMbps) || 16))
+    const limits = ['-b:v', rate + 'M', '-maxrate', Math.ceil(rate * 1.4) + 'M', '-bufsize', (rate * 2) + 'M']
 
     if (codec === 'h264_amf') {
-      args.push('-quality', 'balanced', '-rc', 'vbr_peak', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
+      args.push('-quality', 'balanced', '-rc', 'vbr_peak', ...limits, '-g', String(fps))
     } else if (codec === 'h264_nvenc') {
-      args.push('-preset', 'p2', '-tune', 'll', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
+      args.push('-preset', 'p2', '-tune', 'll', ...limits, '-g', String(fps))
     } else if (codec === 'h264_qsv') {
-      args.push('-preset', 'veryfast', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
+      args.push('-preset', 'veryfast', ...limits, '-g', String(fps))
     } else if (codec === 'h264_mf') {
-      args.push('-rate_control', 'cbr', '-b:v', '10000k', '-maxrate', '14000k', '-bufsize', '20000k', '-g', '60')
+      args.push('-rate_control', 'cbr', ...limits, '-g', String(fps))
     } else if (codec === 'libx264') {
-      args.push('-preset', 'veryfast', '-crf', '18', '-g', '60')
+      args.push('-preset', 'veryfast', ...limits, '-g', String(fps))
     }
 
     args.push('-pix_fmt', 'yuv420p')
 
-    if (audioDevice) {
+    const tracks=[...(audioDevice?['Microphone']:[]),...(cfg.playbackTrack?['Windows playback']:[])]
+    tracks.forEach((title,i)=>{
+      args.push('-metadata:s:a:'+i,'title='+title,'-metadata:s:a:'+i,'handler_name='+title)
+      const filter=soundFilters(cfg,title==='Microphone')
+      if(filter)args.push('-filter:a:'+i,filter)
+    })
+    if (tracks.length) {
       args.push('-c:a', 'aac', '-b:a', '128k')
     }
 
@@ -144,3 +171,4 @@ export class FfmpegService {
     return args
   }
 }
+

@@ -1,3 +1,4 @@
+import { Settings2 } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { NavTab } from '../types'
 import { AppBrandMark, SidebarToggleIcon } from './FigmaIcons'
@@ -21,6 +22,7 @@ export type DesktopMenuAction =
   | 'library-grid'
   | 'help-shortcuts'
   | 'help-connection'
+  | 'demo-tour'
   | 'help-diagnostics'
   | 'check-updates'
   | 'open-privacy'
@@ -61,7 +63,17 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      const menu = barRef.current?.querySelector('.menu-dropdown')
+      if (menu && ['ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
+        const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+        const i = items.indexOf(document.activeElement as HTMLButtonElement)
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length-1 :
+          e.key === 'ArrowDown' ? (i+1)%items.length : (i<=0 ? items.length-1 : i-1)
+        e.preventDefault()
+        items[next]?.focus()
+      }
+      if (menu && e.key === 'Escape') barRef.current?.querySelector<HTMLButtonElement>('.menu-trigger')?.focus()
+      if (e.key === 'Escape' || ['1','2'].includes(e.key) || (e.ctrlKey && [',','/'].includes(e.key))) {
         setOpenMenu(null)
       }
     }
@@ -97,7 +109,7 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
           }}
         >
           <AppBrandMark />
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.01em' }}>
+          <span className="titlebar-wordmark">
             OmniCapture
           </span>
         </button>
@@ -124,7 +136,7 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
         <nav className="no-drag" style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
           <button
             type="button"
-            className="menu-trigger"
+            className="menu-trigger" data-tour="menu"
             aria-expanded={openMenu === 'main'}
             onClick={() => setOpenMenu((m) => (m === 'main' ? null : 'main'))}
             style={{ gap: 5 }}
@@ -155,12 +167,6 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
                 <span>Recording library</span>
                 <span style={{ color: 'var(--muted)' }}>2</span>
               </button>
-              <button type="button" className="menu-item" onClick={() => runAction('open-folder')}>
-                <span>Open recordings folder</span>
-              </button>
-              <button type="button" className="menu-item" onClick={() => runAction('change-folder')}>
-                <span>Change save folder…</span>
-              </button>
               <div className="menu-divider" />
               <div className="menu-group-label">View</div>
               <button type="button" className="menu-item" onClick={() => runAction('toggle-sidebar')}>
@@ -173,41 +179,23 @@ export const StudioTitleBar: React.FC<StudioTitleBarProps> = ({
                   <span style={{ color: 'var(--muted)' }}>Alt+F</span>
                 </button>
               )}
-              {activeTab === 'library' && (
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => runAction(libraryViewMode === 'list' ? 'library-grid' : 'library-list')}
-                >
-                  <span>Switch to {libraryViewMode === 'list' ? 'Grid' : 'List'} view</span>
-                </button>
-              )}
-              {hasSelectedRecording && (
-                <>
-                  <button type="button" className="menu-item" onClick={() => runAction('rename-selected')}>
-                    <span>Rename selected</span>
-                    <span style={{ color: 'var(--muted)' }}>F2</span>
-                  </button>
-                  <button type="button" className="menu-item" onClick={() => runAction('delete-selected')}>
-                    <span style={{ color: 'var(--danger-text)' }}>Delete selected</span>
-                    <span style={{ color: 'var(--muted)' }}>Del</span>
-                  </button>
-                </>
-              )}
               <div className="menu-divider" />
               <div className="menu-group-label">Settings &amp; Help</div>
               <button type="button" className="menu-item" onClick={() => runAction('go-settings')}>
-                <span>Settings</span>
-                <span style={{ color: 'var(--muted)' }}>3</span>
+                <span style={{display:'flex',gap:8,alignItems:'center'}}><Settings2 size={16}/>Settings</span>
+                <span style={{ color: 'var(--muted)' }}>Ctrl+,</span>
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('help-connection')}>
-                <span>USB debugging guide</span>
+                <span>Connection guide</span>
+              </button>
+              <button type="button" className="menu-item" onClick={() => runAction('demo-tour')}>
+                <span>Demo tour</span>
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('help-diagnostics')}>
                 <span>Diagnostics</span>
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('help-shortcuts')}>
-                <span>Keyboard shortcuts</span>
+                <span>Keyboard shortcuts</span><span style={{color:'var(--muted)'}}>Ctrl+/</span>
               </button>
               <button type="button" className="menu-item" onClick={() => runAction('check-updates')}>
                 <span>Check for updates</span>

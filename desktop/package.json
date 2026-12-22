@@ -1,6 +1,6 @@
 {
   "name": "omnicapture-desktop",
-  "version": "3.0.1",
+  "version": "3.0.6",
   "description": "OmniCapture Desktop — Zero-Terminal Display Mirror, Stealth Camera & Dual Recording Studio",
   "author": "Rahul Raj",
   "license": "Apache-2.0",
@@ -11,7 +11,7 @@
     "build:renderer": "vite build",
     "build": "npm run build:main && npm run build:renderer",
     "start": "npm run build && electron .",
-    "test": "npm run build:main && node --test tests/verify.mjs",
+    "test": "npm run build:main && node --test tests/verify.mjs tests/live.mjs",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --win nsis",
     "dist:store": "npm run pack && node scripts/build-msix.mjs"
@@ -52,6 +52,7 @@
       "package.json"
     ],
     "extraResources": [
+      {"from":"native/studio","to":"bin","filter":["omni-camera.jar","omni-loopback.exe"]},
       {
         "from": "../bin",
         "to": "bin",

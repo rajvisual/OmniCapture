@@ -13,6 +13,7 @@ export interface VirtualCamStatus {
   hklmRegistered: boolean
   obsAvailable: boolean
   active: boolean
+  live: boolean
   deviceName: string
 }
 
@@ -32,10 +33,7 @@ export class VirtualCamService {
   private feederProc: ChildProcess | null = null
   private activeStreamId: string | null = null
   private lastConfigPacket: Uint8Array | null = null
-  private lastKeyPacket: Uint8Array | null = null
-  private lastCamWidth = 0
-  private lastCamHeight = 0
-  private configSent = false
+  private waitingForKey = true
   private registered = false
   private hklmRegistered = false
   private obsAvailable = false
@@ -49,7 +47,8 @@ export class VirtualCamService {
 
   constructor(
     private bins: ResolvedBinaries,
-    private emitLog?: (entry: LogEntry) => void
+    private emitLog?: (entry: LogEntry) => void,
+    private onChange?: (state: VirtualCamStatus) => void
   ) {}
 
   private log(level: LogEntry['level'], message: string) {
@@ -218,53 +217,36 @@ export class VirtualCamService {
     }
   }
 
-  setCameraRotation(
-    deg: 0 | 90 | 180 | 270,
-    replayStream?: (streamId: string) => void
-  ): Promise<ActionResult> {
-    const next = this.rotationQueue.then(() => this.applyCameraRotation(deg, replayStream))
-    this.rotationQueue = next.catch(() => {})
+  setCameraRotation(deg: 0 | 90 | 180 | 270): Promise<ActionResult> {
+    const next = this.rotationQueue.then(() => {
+      if (this.cameraRotation !== deg) {
+        this.cameraRotation = deg
+        if (this.enabled && this.activeStreamId) {
+          this.stopDecoderOnly()
+          this.startDecoder()
+        }
+      }
+      return { ok: true, message: 'Camera rotation ' + deg + '°' }
+    })
+    this.rotationQueue = next
     return next
   }
 
-  private async applyCameraRotation(
-    deg: 0 | 90 | 180 | 270,
-    replayStream?: (streamId: string) => void
-  ): Promise<ActionResult> {
-    const normalized: 0 | 90 | 180 | 270 =
-      deg === 90 || deg === 180 || deg === 270 ? deg : 0
-    if (this.cameraRotation === normalized) {
-      return { ok: true, message: `Camera rotation ${normalized}°` }
-    }
-    this.cameraRotation = normalized
-    if (this.enabled && this.activeStreamId && this.ffProc) {
-      const sid = this.activeStreamId
-      const savedCfg = this.lastConfigPacket
-      // Restart only the ffmpeg decoder while keeping omni-vcam-feeder.exe alive!
-      this.stopDecoderOnly()
-      if (!this.shuttingDown && this.enabled) {
-        this.activeStreamId = sid
-        this.lastConfigPacket = savedCfg
-        this.startDecoder()
-        replayStream?.(sid)
-      }
-    }
-    return { ok: true, message: `Camera rotated to ${normalized}°` }
-  }
-
   setEnabled(enabled: boolean): VirtualCamStatus {
-    this.enabled = enabled
-    if (enabled) {
+    this.enabled = enabled && this.bins.vcamFeederExists && Boolean(this.bins.ffmpegPath)
+    if (this.enabled) {
       this.ensureFeederRunning()
-      if (this.activeStreamId && !this.ffProc) {
-        this.startDecoder()
-      }
+      if (this.activeStreamId) this.startDecoder()
       this.log('info', 'Live phone camera virtual webcam enabled.')
     } else {
       this.stop()
-      this.log('info', 'Live phone camera virtual webcam disabled.')
+      this.log(enabled ? 'error' : 'info', enabled
+        ? 'Virtual webcam requires FFmpeg and the OmniCapture feeder.'
+        : 'Live phone camera virtual webcam disabled.')
     }
-    return this.getStatus()
+    const status = this.getStatus()
+    this.onChange?.(status)
+    return status
   }
 
   async getStatusAsync(): Promise<VirtualCamStatus> {
@@ -273,77 +255,54 @@ export class VirtualCamService {
   }
 
   getStatus(): VirtualCamStatus {
+    const active = Boolean(this.enabled && this.feederProc && !this.feederProc.killed)
     return {
-      registered: this.registered || this.bins.vcamDllExists,
+      registered: this.registered || this.hklmRegistered,
       hklmRegistered: this.hklmRegistered,
       obsAvailable: this.obsAvailable,
-      active: Boolean(this.enabled && this.feederProc && !this.feederProc.killed),
+      active,
+      live: active && this.liveFrameActive,
       deviceName: 'OmniCapture Camera',
     }
   }
 
   handleStatus(st: StreamStatusEvent) {
     if (st.kind !== 'camera') return
-
-    if (st.status === 'live') {
-      if (this.activeStreamId !== st.streamId) {
-        this.stopDecoderOnly()
-        this.activeStreamId = st.streamId
-        if (this.enabled) {
-          this.ensureFeederRunning()
-          this.startDecoder()
-        }
-      }
-    } else if (
-      (st.status === 'stopped' || st.status === 'error') &&
-      this.activeStreamId === st.streamId
-    ) {
-      // Keep feeder alive if enabled; resume standby frames until camera reconnects
+    if (st.status === 'live' && this.activeStreamId !== st.streamId) {
+      this.stopDecoderOnly()
+      this.activeStreamId = st.streamId
+      this.lastConfigPacket = null
+      if (this.enabled) this.startDecoder()
+    } else if ((st.status === 'stopped' || st.status === 'error') && this.activeStreamId === st.streamId) {
       this.stopDecoderOnly()
       this.activeStreamId = null
       this.lastConfigPacket = null
-      this.lastKeyPacket = null
     }
   }
 
   handlePacket(pkt: StreamPacketEvent) {
-    if (pkt.kind !== 'camera') return
-    if (pkt.width > 0 && pkt.height > 0) {
-      this.lastCamWidth = pkt.width
-      this.lastCamHeight = pkt.height
-    }
+    if (pkt.kind !== 'camera' || this.activeStreamId !== pkt.streamId) return
     if (pkt.isConfig) {
+      // SPS/PPS belong to the preview stream. Keep them through webcam toggles,
+      // but never retain or replay an old camera image.
       this.lastConfigPacket = new Uint8Array(pkt.data)
-    } else if (pkt.isKeyFrame) {
-      this.lastKeyPacket = new Uint8Array(pkt.data)
+      this.waitingForKey = true
+      return
     }
-    if (!this.enabled) return
-
-    if (this.activeStreamId && pkt.streamId !== this.activeStreamId) return
-    if (!this.activeStreamId) {
-      this.activeStreamId = pkt.streamId
-      this.ensureFeederRunning()
-      this.startDecoder()
-    }
-
+    if (!this.enabled || !this.lastConfigPacket) return
     const stdin = this.ffProc?.stdin
     if (!stdin || stdin.destroyed || !stdin.writable) return
-
+    if (stdin.writableLength > 512 * 1024) {
+      this.waitingForKey = true
+      return
+    }
+    if (this.waitingForKey && !pkt.isKeyFrame) return
     try {
-      if (!this.configSent && !pkt.isConfig && this.lastConfigPacket) {
-        stdin.write(Buffer.from(this.lastConfigPacket))
-        this.configSent = true
-      }
-      // Drop stale non-keyframe packets if FFmpeg's input pipe is backed up (>512 KB)
-      if (!pkt.isConfig && !pkt.isKeyFrame && stdin.writableLength > 512 * 1024) {
-        return
-      }
-      stdin.write(Buffer.from(pkt.data))
-      if (pkt.isConfig) {
-        this.configSent = true
-      }
+      if (this.waitingForKey) stdin.write(this.lastConfigPacket)
+      stdin.write(pkt.data)
+      this.waitingForKey = false
     } catch {
-      // ignore closed pipe during shutdown
+      this.waitingForKey = true
     }
   }
 
@@ -355,7 +314,7 @@ export class VirtualCamService {
     const pushFrame = () => {
       if (this.shuttingDown || !this.enabled || this.liveFrameActive) return
       const stdin = this.feederProc?.stdin
-      if (stdin && !stdin.destroyed && stdin.writable && this.standbyFrame) {
+      if (stdin && !stdin.destroyed && stdin.writable && !stdin.writableNeedDrain && this.standbyFrame) {
         try {
           stdin.write(this.standbyFrame)
         } catch {
@@ -382,7 +341,7 @@ export class VirtualCamService {
       windowsHide: true,
       stdio: ['pipe', 'ignore', 'pipe'],
     })
-    feeder.on('error', () => {})
+    feeder.on('error', err => this.log('error', 'Virtual camera feeder: ' + err.message))
     feeder.stdin?.on('error', () => {})
     this.feederProc = feeder
     this.liveFrameActive = false
@@ -391,11 +350,10 @@ export class VirtualCamService {
       const msg = d.toString('utf-8').trim()
       if (msg) this.log('warn', `[vcam] ${msg}`)
     })
-    feeder.on('exit', () => {
-      if (this.feederProc === feeder) {
-        this.feederProc = null
-        this.stopStandbyLoop()
-      }
+    feeder.once('close', () => {
+      if (this.feederProc !== feeder) return
+      this.setEnabled(false)
+      this.log('error', 'Virtual camera feeder stopped unexpectedly.')
     })
 
     setTimeout(() => {
@@ -406,6 +364,7 @@ export class VirtualCamService {
     this.log('info', 'Virtual webcam feed started (OmniCapture Camera & OBS Virtual Camera).')
   }
 
+  effects = ''
   private startDecoder() {
     if (this.shuttingDown || !this.enabled || this.ffProc) return
     if (!this.bins.ffmpegPath) return
@@ -425,8 +384,8 @@ export class VirtualCamService {
       '-hide_banner',
       '-loglevel',
       'error',
-      '-fflags',
-      'nobuffer',
+      '-fpsprobesize',
+      '0',
       '-flags',
       'low_delay',
       '-probesize',
@@ -438,7 +397,7 @@ export class VirtualCamService {
       '-i',
       'pipe:0',
       '-vf',
-      `${rotFilter}scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black`,
+      `${this.effects ? this.effects+',' : ''}${rotFilter}scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black`,
       '-fps_mode',
       'passthrough',
       '-pix_fmt',
@@ -454,34 +413,34 @@ export class VirtualCamService {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
-    ff.on('error', () => {})
+    ff.on('error', err => this.log('error', 'Virtual camera decoder: ' + err.message))
     ff.stdin?.on('error', () => {})
     ff.stdout?.on('error', () => {})
 
     this.ffProc = ff
-    this.configSent = false
+    this.waitingForKey = true
 
-    // Buffer to exact 1,382,400-byte NV12 frame boundaries and always forward only the newest frame
-    let frameBuf: Buffer = Buffer.alloc(0)
+    // Assemble a frame in one allocation. Never change a buffer already
+    // handed to the asynchronous feeder pipe.
+    let frame = Buffer.allocUnsafe(FRAME_BYTES)
+    let filled = 0
     ff.stdout?.on('data', (chunk: Buffer) => {
       if (this.ffProc !== ff || !this.enabled) return
-      frameBuf = frameBuf.length === 0 ? chunk : Buffer.concat([frameBuf, chunk])
-      if (frameBuf.length >= FRAME_BYTES) {
-        const completeCount = Math.floor(frameBuf.length / FRAME_BYTES)
-        const latestStart = (completeCount - 1) * FRAME_BYTES
-        const frame = frameBuf.subarray(latestStart, latestStart + FRAME_BYTES)
-        frameBuf = frameBuf.subarray(completeCount * FRAME_BYTES)
+      let pos = 0
+      while (pos < chunk.length) {
+        const copied = chunk.copy(frame, filled, pos, pos + Math.min(FRAME_BYTES - filled, chunk.length - pos))
+        pos += copied
+        filled += copied
+        if (filled < FRAME_BYTES) continue
+        filled = 0
+        const output = this.feederProc?.stdin
+        if (!output?.writable || output.destroyed || output.writableNeedDrain) continue
+        output.write(frame)
+        frame = Buffer.allocUnsafe(FRAME_BYTES)
         if (!this.liveFrameActive) {
           this.liveFrameActive = true
           this.stopStandbyLoop()
-        }
-        const fStdin = this.feederProc?.stdin
-        if (fStdin && !fStdin.destroyed && fStdin.writable && fStdin.writableLength <= FRAME_BYTES) {
-          try {
-            fStdin.write(frame)
-          } catch {
-            // ignore
-          }
+          this.onChange?.(this.getStatus())
         }
       }
     })
@@ -491,31 +450,15 @@ export class VirtualCamService {
       if (msg) this.log('warn', `[vcam-ff] ${msg}`)
     })
 
-    ff.on('exit', () => {
-      if (this.ffProc === ff) {
-        this.ffProc = null
-        this.liveFrameActive = false
-        if (this.enabled && this.feederProc && !this.shuttingDown) {
-          this.startStandbyLoop()
-        }
-      }
+    ff.once('close', () => {
+      if (this.ffProc !== ff) return
+      this.setEnabled(false)
+      this.log('error', 'Virtual camera decoder stopped unexpectedly.')
     })
-
-    if (this.lastConfigPacket && ff.stdin?.writable) {
-      try {
-        ff.stdin.write(Buffer.from(this.lastConfigPacket))
-        if (this.lastKeyPacket) {
-          ff.stdin.write(Buffer.from(this.lastKeyPacket))
-        }
-        this.configSent = true
-      } catch {
-        // ignore
-      }
-    }
   }
 
   private stopDecoderOnly() {
-    this.configSent = false
+    this.waitingForKey = true
     this.liveFrameActive = false
     const ff = this.ffProc
     this.ffProc = null
@@ -529,15 +472,13 @@ export class VirtualCamService {
     }
     if (this.enabled && this.feederProc && !this.shuttingDown) {
       this.startStandbyLoop()
+      this.onChange?.(this.getStatus())
     }
   }
 
-  stop() {
+  private stop() {
     this.stopStandbyLoop()
-    this.activeStreamId = null
-    this.lastConfigPacket = null
-    this.lastKeyPacket = null
-    this.configSent = false
+    this.waitingForKey = true
     this.liveFrameActive = false
 
     const ff = this.ffProc
@@ -569,6 +510,9 @@ export class VirtualCamService {
 
   dispose() {
     this.shuttingDown = true
+    this.enabled = false
+    this.activeStreamId = null
+    this.lastConfigPacket = null
     this.stop()
   }
 }

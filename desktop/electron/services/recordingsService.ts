@@ -105,13 +105,22 @@ export class RecordingsService {
     try {
       await shell.trashItem(filePath)
       return { ok: true, message: 'Moved recording to Recycle Bin.' }
-    } catch {
-      try {
-        fs.unlinkSync(filePath)
-        return { ok: true, message: 'Recording deleted.' }
-      } catch (err) {
-        return { ok: false, message: `Failed to delete: ${String(err)}` }
+    } catch (err) {
+      return { ok: false, message: 'Recycle Bin unavailable. File kept. ' + String(err) }
+    }
+  }
+
+  async transfer(file: string, folder: string, move: boolean) {
+    const target = path.join(folder, path.basename(file))
+    // Exclusive copy works across volumes and never replaces a same-name file.
+    const before = await fs.promises.stat(file)
+    await fs.promises.copyFile(file, target, fs.constants.COPYFILE_EXCL)
+    if (move) {
+      const [source, copied] = await Promise.all([fs.promises.stat(file), fs.promises.stat(target)])
+      if (source.ino !== before.ino || source.mtimeMs !== before.mtimeMs || copied.size !== before.size) {
+        throw new Error('File changed while copying. Original retained.')
       }
+      await fs.promises.unlink(file)
     }
   }
 }

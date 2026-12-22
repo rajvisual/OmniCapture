@@ -1,6 +1,6 @@
-export type ThemeMode = 'dark' | 'light' | 'obsidian' | 'midnight'
+export type ThemeMode = 'dark' | 'light' | 'system' | 'obsidian' | 'midnight'
 
-export type NavTab = 'capture' | 'library' | 'settings'
+export type NavTab = 'capture' | 'library'
 
 export type CaptureModeId =
   | 'pc-screen'
@@ -17,7 +17,25 @@ export interface DesktopSourceItem {
   kind: 'screen' | 'window'
 }
 
+export interface CameraCaps {
+  focus:number
+  isoMin?:number
+  isoMax?:number
+  expMin?:number
+  expMax?:number
+  wb:number[]
+  rates:number[]
+  sizes:{size:string;fps:number}[]
+}
 export interface AppConfig {
+  cameraManual?: {device:string; lens:string; focus:number; iso:number; exposure:number; wb:number} | null
+  sharpness?:number
+  smoothing?:number
+  contrast?:number
+  suppressNoise?:boolean
+  syncMs?:number
+  playbackTrack?:boolean
+  cursorHalo?:boolean
   recordingsDir: string
   defaultFormat: 'mp4' | 'mkv'
   defaultCameraFacing: 'back' | 'front'
@@ -26,6 +44,9 @@ export interface AppConfig {
   defaultPcFps: number
   maxSize: number
   videoBitRate: string
+  cameraMbps?: number
+  pcMbps?: number
+  strictCamera?: boolean
   maxFps: number
   screenOffMirror: boolean
   screenOffCamera: boolean
@@ -39,6 +60,8 @@ export interface AppConfig {
   previewLayout: PreviewLayout
   cameraRotation?: 0 | 90 | 180 | 270
   onboardingCompleted?: boolean
+  pcEncoder?: 'auto' | 'cpu'
+  cameraProfiles?: {name:string; size:string; fps:number; mbps:number}[]
   theme: ThemeMode
 }
 
@@ -174,12 +197,36 @@ export interface StreamStatusEvent {
   streamId: string
   kind: 'screen' | 'camera'
   status: 'connecting' | 'live' | 'stopped' | 'error'
+  fps?: number
   width?: number
   height?: number
   message?: string
 }
 
+export interface ClipInfo {
+  duration: number
+  fps: number
+  width?: number
+  height?: number
+  codec: string
+  audio: string[]
+  kbps: number
+}
+
+export interface VirtualCamStatus {
+  registered: boolean
+  hklmRegistered: boolean
+  obsAvailable: boolean
+  active: boolean
+  live: boolean
+  deviceName: string
+}
+
 export interface OmniApi {
+  cameraProfile:(front:boolean)=>Promise<{device:string;caps:CameraCaps}>
+  mergePair: (display: string, camera: string) => Promise<ActionResult>
+  probeRecording: (file: string) => Promise<ClipInfo | null>
+  verifyRecording: (file: string) => Promise<string>
   minimizeWindow: () => Promise<void>
   maximizeWindow: () => Promise<void>
   closeWindow: () => Promise<void>
@@ -226,6 +273,7 @@ export interface OmniApi {
   stopAllSessions: () => Promise<ActionResult>
   onSessionsUpdate: (cb: (sessions: ActiveSessionInfo[]) => void) => () => void
 
+  batchRecordings: (action: 'copy' | 'move' | 'trash', files: string[]) => Promise<{ ok: boolean; message: string; failed?: string[] }>
   listRecordings: () => Promise<RecordingItem[]>
   openRecordingsFolder: () => Promise<void>
   showInExplorer: (filePath: string) => Promise<void>
@@ -238,20 +286,9 @@ export interface OmniApi {
   openPrivacyPolicy: () => Promise<boolean>
   getAppInfo: () => Promise<{ version: string; isStore: boolean }>
   getDiagnostics: (deviceId?: string) => Promise<DiagnosticsInfo>
-  getVirtualCamStatus: () => Promise<{
-    registered: boolean
-    hklmRegistered: boolean
-    obsAvailable: boolean
-    active: boolean
-    deviceName: string
-  }>
-  setVirtualCamEnabled: (enabled: boolean) => Promise<{
-    registered: boolean
-    hklmRegistered: boolean
-    obsAvailable: boolean
-    active: boolean
-    deviceName: string
-  }>
+  getVirtualCamStatus: () => Promise<VirtualCamStatus>
+  setVirtualCamEnabled: (enabled: boolean) => Promise<VirtualCamStatus>
+  onVirtualCamChange: (cb: (status: VirtualCamStatus) => void) => () => void
   registerVirtualCamSystem: () => Promise<ActionResult>
   setVirtualCamRotation: (deg: 0 | 90 | 180 | 270) => Promise<ActionResult>
   startInAppStream: (
