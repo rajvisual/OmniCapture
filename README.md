@@ -13,10 +13,6 @@
   [![License](https://img.shields.io/badge/License-Apache--2.0-brightgreen)](LICENSE)
   [![Privacy Policy](https://img.shields.io/badge/Privacy-100%25%20Local%20%26%20Offline-10b981)](PRIVACY.md)
 
-  <br />
-
-  <img src="assets/banners/omnicapture-social-preview.png" alt="OmniCapture Social Preview Banner" width="100%" />
-
 </div>
 
 ---
