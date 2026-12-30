@@ -926,8 +926,7 @@ html[data-cine-motion="reduced"] .hero-scroll>.hero{position:relative;top:0}
 
 .release-subscribe{align-items:center;justify-content:space-between;padding-left:18px;min-height:56px}.release-subscribe span{font:500 14px/1.3 Manrope,Arial,sans-serif;color:#464254}.release-subscribe a{text-decoration:none;background:#2d00ff;color:white;border-radius:999px;padding:14px 21px;font:700 13px/1.2 Manrope,Arial,sans-serif;white-space:nowrap}.release-subscribe a:focus-visible{outline:2px solid #2d00ff;outline-offset:3px}.community-card .review-person{margin:0 0 13px}.community-card .review-quote{margin:0;min-height:0}.community-card .review-person h3{font-size:15px}@media(max-width:480px){.release-subscribe span{font-size:12px}.release-subscribe a{padding:13px}}
 
-#site-motion-toggle{position:fixed;bottom:14px;left:14px;z-index:1001;color:#2d00ff;background:#fff;border:1px solid #d8cfef;border-radius:999px;padding:9px 13px;font:650 11px/1.2 Manrope,system-ui,sans-serif;box-shadow:0 4px 16px #24135120;cursor:pointer}
-#site-motion-toggle[hidden]{display:none}#site-motion-toggle:focus-visible{outline:2px solid #2d00ff;outline-offset:3px}
+
 .motion-static-preview{display:none}
 @media(prefers-reduced-motion:reduce){
 html:not([data-motion-choice="full"]) .monitor-stage>.showcase-assembly{display:none}
@@ -950,8 +949,7 @@ html:not([data-motion-choice="full"]) .static-monitor video{position:absolute;to
  window.omniMotionFull=full;
  window.omniReducedMotion={get matches(){return raw.matches&&!full},addEventListener(...args){raw.addEventListener(...args)},removeEventListener(...args){raw.removeEventListener(...args)}};
  document.documentElement.dataset.motionChoice=full?'full':'system';
- function init(){const b=document.querySelector('#site-motion-toggle');if(!b)return;function refresh(){b.hidden=!(raw.matches||full);b.textContent=full?'Use system motion':'Enable animations';b.setAttribute('aria-pressed',String(full));}refresh();raw.addEventListener('change',refresh);b.addEventListener('click',()=>{const u=new URL(location.href);u.searchParams.set('motion',full?'system':'full');location.assign(u.href)});}
- document.addEventListener('DOMContentLoaded',init,{once:true});
+
 })();
 </script></head>
 <body>
@@ -2079,7 +2077,7 @@ body.owl-follow-mode .hero-mascot{min-height:0}
   if(!a)wing(left,-1,0);if(!b)wing(right,1,0);
   // Two independent tiny ankle offsets, anchored within the original paw art.
   // They tuck on flight and settle before the intact head is composited.
-  const tuck=Math.min(1,Math.max(0,kinematics.feet||0))*amount;
+  const tuck=Math.min(1,Math.max(0,kinematics.feet||0))*amount*.76;
   for(const [x,w,side] of [[170,86,-1],[256,86,1]]){ctx.save();ctx.beginPath();ctx.rect(x-2,410,w+4,54);ctx.clip();ctx.translate(0,-tuck*(1.5+Math.sin(t/155+side*.9)*1.1));ctx.drawImage(paws,x,410,w,54,x,410,w,54);ctx.restore()}
   ctx.drawImage(head,0,0)
  }
@@ -2155,7 +2153,7 @@ body.owl-follow-mode .hero-mascot{min-height:0}
  if(options.size)personality.set({size:Number(options.size)});owl.style.setProperty('--owl-size',personality.prefs.size+'px');
  let destroyed=false,observer=null;
 
- const fine=matchMedia('(any-pointer:fine)'),reduced=window.omniReducedMotion;
+ const fine=matchMedia('(any-pointer:fine)'),reduced=g.omniReducedMotion||matchMedia('(prefers-reduced-motion: reduce)');
  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;canvas.setAttribute('aria-hidden','true');
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const directions=new Image(),reactions=new Image();
@@ -2185,7 +2183,7 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
 
  // A small local behavior system. The owl's visible foot contact is at 450/512 of the canvas.
  const FOOT=450/512, surfaces=profile.surfaces||'a[href],button:not(#omniFollower),summary,[data-owl-surface],[data-owl-action]';
- let ride=null,fall=null,lastFall=-1e6;let behavior='following',surface=null,hoverSurface=null,hoverSince=0,perchX=0,perchAt=0,walkAt=0,peekAt=0,walkDone=false,peekDone=false,context=profile.homeContext||'welcome',contextSince=0,lastSpeech=0,nextTalk=0,bubbleUntil=0,messageCount=0,lastMessage='',lastContext='',greeting=false,lastContextSpeech=0,lastJokeAt=0;
+ let ride=null,fall=null,lastFall=-1e6,lastSurfaceRect=null,settledOnSurface=false,scrollAt=-1e6,scrollDelta=0,lastScrollY=window.scrollY,lastTouchReact=-1e6;let behavior='following',surface=null,hoverSurface=null,hoverSince=0,perchX=0,perchAt=0,walkAt=0,peekAt=0,walkDone=false,peekDone=false,context=profile.homeContext||'welcome',contextSince=0,lastSpeech=0,nextTalk=0,bubbleUntil=0,messageCount=0,lastMessage='',lastContext='',greeting=false,lastContextSpeech=0,lastJokeAt=0;
  const bubble=document.createElement('div');bubble.className='owl-speech';bubble.setAttribute('role','group');bubble.setAttribute('aria-label','Omni Owl guidance');bubble.hidden=true;
  const bubbleText=document.createElement('span'),reply=document.createElement('div'),more=document.createElement('button'),dismiss=document.createElement('button');
  reply.className='owl-speech-actions';more.type=dismiss.type='button';more.textContent='More';dismiss.textContent='Dismiss';more.setAttribute('aria-label','Ask Omni Owl for another tip');dismiss.setAttribute('aria-label','Dismiss Omni Owl message');reply.append(more,dismiss);bubble.append(bubbleText,reply);reply.hidden=true;document.body.appendChild(bubble);
@@ -2202,8 +2200,8 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
  function setBehavior(value,t=performance.now()){if(behavior!==value){behavior=value;owl.dataset.behavior=value;if(value==='landing'){perchAt=t;walkDone=peekDone=false}if(value==='perched')perchAt=t}}
  function rectFor(el){if(!el||!el.isConnected)return null;const r=el.getBoundingClientRect();return r.width>=26&&r.height>5&&r.top>=size()*FOOT+7&&r.top<innerHeight-12&&r.right>10&&r.left<innerWidth-10?r:null}
  function anchor(el,x){const r=rectFor(el);return r?SDK.physics.footAnchor(r,x,size(),innerWidth,FOOT):null}
- function leavePerch(t=performance.now()){if(surface){surface=null;ride=null;hopAt=t;setBehavior('takeoff',t)}else if(behavior!=='takeoff')setBehavior('following',t)}
- function land(el,x,t){const a=anchor(el,x);if(!a)return false;surface=el;perchX=a.x+size()/2;const r=el.getBoundingClientRect();ride=el.matches('.gallery-card,.community-card')?{offset:perchX-r.left,left:r.left,top:r.top,t}:null;target=bounds(a.x,a.y);setBehavior('landing',t);return true}
+ function leavePerch(t=performance.now()){if(surface){surface=null;ride=null;lastSurfaceRect=null;settledOnSurface=false;hopAt=t;setBehavior('takeoff',t)}else if(behavior!=='takeoff')setBehavior('following',t)}
+ function land(el,x,t){const a=anchor(el,x);if(!a)return false;surface=el;lastSurfaceRect=null;settledOnSurface=false;perchX=a.x+size()/2;const r=el.getBoundingClientRect();ride=el.matches('.gallery-card,.community-card')?{offset:perchX-r.left,left:r.left,top:r.top,t,vx:0,vy:0}:null;target=bounds(a.x,a.y);setBehavior('landing',t);return true}
  function findSurface(x,y){let winner=null,best=250;for(const el of document.querySelectorAll(surfaces)){const a=anchor(el,x);if(!a)continue;const dist=Math.hypot(a.x+size()/2-x,a.y+size()*FOOT-y);if(dist<best){best=dist;winner=el}}return winner}
  function identify(el){return profile.resolveContext?.(el,context)||el?.closest?.('[data-owl-context]')?.dataset.owlContext||context}
  function changeContext(k,t){if(k!==context){context=k;contextSince=t;experience.observe(k,t)}}
@@ -2289,17 +2287,37 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
   if(!floating)return;
   if(panelOpen||dockHover||t<dockApproachUntil){if(panelOpen)cancelPlay(t);else{playTick(t);const pending=gestureEngine.tick(t);if(pending)gestureEvent(pending)}target={...pos};vel={x:0,y:0};if(!bubble.hidden)hideSpeech();return}
   if(hold()){cancelPlay(t);if(surface)leavePerch(t);park();if(!bubble.hidden)hideSpeech();if(t>=lockUntil){priority=0;personality.feel('calm','quiet')}return}
-  if(fall){const ms=t-fall.at;if(ms<390){target=bounds(fall.x+fall.v*ms,fall.y+Math.min(100,.00065*ms*ms));return}fall=null;setBehavior('flying',t);perform({id:'slider-recover',clip:'fly'},null,'gesture');if(point)target=choose(point.x,point.y);else park();}const idle=t-userAt;idleActivityTick(t);playTick(t);
+  if(fall){const ms=t-fall.at;if(ms<320){target=bounds(fall.x+fall.v*ms,fall.y+Math.min(92,.00090*ms*ms));if(ms>165)setBehavior('flying',t);return}fall=null;setBehavior('flying',t);if(priority<3){lockUntil=0;perform({id:'slider-recover',clip:'fly'},null,'gesture')}if(point)target=choose(point.x,point.y);else park();}const idle=t-userAt;idleActivityTick(t);playTick(t);
   if(t>=lockUntil){priority=0;if(t-emotionAt>2500)emotion='friendly';if(idle>19000)personality.feel('relaxed','idle');else if(idle>2800&&!ambientClip)personality.feel('calm','idle');else if(ambientClip&&SDK.clipAt(gesture,t-gestureAt)){}else if(attention==='exploring'||experience.style(t)==='exploring')personality.feel('curious','explore');else if(experience.style(t)==='focused'||experience.style(t)==='quiet')personality.feel('calm','focus');else if(experience.style(t)==='familiar')personality.feel('friendly','returning');else personality.feel('friendly','idle')}
   const stopped=gestureEngine.tick(t);if(stopped)gestureEvent(stopped);
   const isLocked=t<lockUntil&&priority>=2;
   if(!isLocked&&hoverSurface&&t-hoverSince>850){const action=resolve(hoverSurface,null,'hover');if(action&&action.id!==hoverActionId){hoverActionId=action.id;perform(action,hoverSurface,'hover')}}
   if(surface){
-   const rr=surface.getBoundingClientRect();if(ride){perchX=rr.left+ride.offset;const rail=surface.closest('.gallery-rail,.community-carousel');const clip=rail?.getBoundingClientRect();const v=(rr.left-ride.left)/Math.max(1,t-ride.t);const edge=clip&&(perchX<Math.max(20,clip.left+size()*.35)||perchX>Math.min(innerWidth-20,clip.right-size()*.35));if((edge||Math.abs(v)>1.15||!rectFor(surface))&&t-lastFall>1800&&!reduced.matches){lastFall=t;fall={at:t,x:pos.x,y:pos.y,v:Math.max(-.48,Math.min(.48,v))};leavePerch(t);setBehavior('slipping',t);perform({id:'slider-fall',clip:'surprised',text:'Whoa! That slide has places to be.'},null,'gesture');return;}ride.left=rr.left;ride.top=rr.top;ride.t=t;}const a=anchor(surface,perchX);
+   const rr=surface.getBoundingClientRect();
+   const previous=lastSurfaceRect, groundedNow=['perched','resting','walking'].includes(behavior);
+   if(ride){
+    const elapsed=Math.max(8,t-ride.t), dx=rr.left-ride.left,dy=rr.top-ride.top;
+    ride.vx=mix(ride.vx,dx/elapsed,.30);ride.vy=mix(ride.vy,dy/elapsed,.30);
+    perchX=rr.left+ride.offset;const rail=surface.closest('.gallery-rail,.community-carousel'),clip=rail?.getBoundingClientRect();
+    const edge=clip&&(perchX<Math.max(20,clip.left+size()*.35)||perchX>Math.min(innerWidth-20,clip.right-size()*.35));
+    const jump=Math.abs(dx)>Math.max(48,size()*.75)||Math.abs(dy)>size()*.7;
+    if((edge||jump||Math.abs(ride.vx)>1.03||!rectFor(surface))&&t-lastFall>1400&&!reduced.matches){
+     lastFall=t;fall={at:t,x:pos.x,y:pos.y,v:clamp(ride.vx,-.44,.44)};leavePerch(t);setBehavior('slipping',t);
+     perform({id:'slider-fall',clip:'surprised',text:dialogue.pick('g_slider')||'Whoa! That slide has places to be.'},null,'gesture');return;
+    }
+    ride.left=rr.left;ride.top=rr.top;ride.t=t;
+   }
+   if(previous&&groundedNow){const dx=rr.left-previous.left,dy=rr.top-previous.top;
+    if(Math.abs(dx)<size()*.60&&Math.abs(dy)<size()*.55){
+     if(!ride)perchX+=dx;
+     pos.x+=dx;pos.y+=dy;
+    }else if(!ride){leavePerch(t);if(point)target=choose(point.x,point.y);else park();return}
+   }
+   lastSurfaceRect={left:rr.left,top:rr.top};const a=anchor(surface,perchX);
    if(!a){leavePerch(t);if(point)target=choose(point.x,point.y);else park()}
    else{
     target=bounds(a.x,a.y);
-    if(behavior==='landing'&&Math.hypot(target.x-pos.x,target.y-pos.y)<1.3){setBehavior('perched',t);landingAt=t;lastRuffle=t;if(!isLocked&&t-lastActionAt>2200)perform({id:'landing-ruffle',clip:'ruffle'},surface,'hover')}
+    if(behavior==='landing'&&Math.hypot(target.x-pos.x,target.y-pos.y)<2.8){settledOnSurface=true;pos={...target};vel={x:0,y:0};setBehavior('perched',t);landingAt=t;lastRuffle=t;if(!isLocked&&t-lastActionAt>2200)perform({id:'landing-ruffle',clip:'ruffle'},surface,'hover')}
     if(!ride&&!isLocked&&behavior==='perched'&&idle>2200&&!walkDone&&surface.getBoundingClientRect().width>size()*1.65&&t-perchAt>1400){const r=surface.getBoundingClientRect();perchX=clamp(perchX+(perchX<r.left+r.width/2?size()*.32:-size()*.32),r.left+25,r.right-25);walkDone=true;walkAt=t;setBehavior('walking',t)}
     if(behavior==='walking'&&t-walkAt>850){setBehavior('perched',t)}
     if(!isLocked&&behavior==='perched'&&idle>5600&&!peekDone&&surface.matches('.viewfinder,.app-frame,.comparison,.theme-stage,.virtual-visual')&&t-perchAt>900){
@@ -2313,8 +2331,8 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
    sprite.style.clipPath='';
    if(behavior==='takeoff'&&t-hopAt>260)setBehavior('flying',t);
    if(behavior==='flying'&&!isLocked&&idle>400&&Math.hypot(vel.x,vel.y)<75)setBehavior('following',t);
-   if(!isLocked&&!point&&idle>1000&&idle<7000){const el=findSurface(innerWidth-size(),innerHeight-size());if(el)land(el,innerWidth-size(),t)}
-   else if(!isLocked&&point&&hoverSurface&&t-hoverSince>650&&idle>550&&rectFor(hoverSurface))land(hoverSurface,point.x,t);
+   if(!isLocked&&!point&&idle>1400&&idle<8500&&t-scrollAt>360){const el=findSurface(innerWidth-size(),innerHeight-size());if(el)land(el,innerWidth-size(),t)}
+   else if(!isLocked&&point&&hoverSurface&&t-hoverSince>850&&idle>650&&t-scrollAt>300&&rectFor(hoverSurface))land(hoverSurface,point.x,t);
    else if(!isLocked&&point&&idle>2800&&idle<7000){const el=findSurface(point.x,point.y);if(el)land(el,point.x,t)}
   }
   if(!bubble.hidden&&t>bubbleUntil&&!interacting)hideSpeech();
@@ -2331,13 +2349,13 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
  function direction(x,y){if(Math.hypot(x,y)<.1)return 4;return (y<-.35?0:y>.35?2:1)*3+(x<-.35?0:x>.35?2:1)}
  function draw(t,dt){
   if(!ready)return;
-  const active=canAnimate(),mood=personality.tick(dt),intensity=personality.prefs.motion,idle=t-userAt,clip=active?SDK.clipAt(gesture,t-gestureAt):null;
+  const active=canAnimate(),mood=personality.tick(dt),intensity=personality.prefs.motion,idle=t-userAt,clip=active?SDK.clipAt(gesture,t-gestureAt):null;owl.dataset.sdk='3.1';
   const wantDoze=active&&!clip&&!panelOpen&&!dockHover?clamp((idle-19000)/5500,0,1):0;doze=mix(doze,wantDoze,1-Math.exp(-dt/(wantDoze>doze?440:150)));
   life=doze>.95?'sleeping':doze>.11?'drowsy':'awake';
   if(active&&clip?.pose!=='reaction'&&doze<.35&&blinkStart<0&&t>=nextBlink){blinkStart=t;doubleBlink=Math.random()<(mood.curiosity>.7?.24:.15)}
   let blink=0;
-  if(blinkStart>=0){const elapsed=t-blinkStart;if(elapsed<95)blink=smooth(elapsed/95);else if(elapsed<170)blink=1;else if(elapsed<330)blink=1-smooth((elapsed-170)/160);else{blinkStart=-1;nextBlink=t+(doubleBlink?230:2400+Math.random()*2700+mood.calm*400);doubleBlink=false}}
-  const desiredLid=active?Math.max(blink,doze*.99):0;
+  if(blinkStart>=0){const elapsed=t-blinkStart;if(elapsed<85)blink=smooth(elapsed/85);else if(elapsed<150)blink=1;else if(elapsed<355)blink=1-smooth((elapsed-150)/205);else{blinkStart=-1;nextBlink=t+(doubleBlink?210:2200+Math.random()*3000+mood.calm*600);doubleBlink=false}}
+  const desiredLid=active?Math.max(blink,doze*.99,(hovering&&mood.curiosity>.55?.055:0)):0;
   lid=desiredLid;
   const grounded=!!surface&&['perched','resting','walking'].includes(behavior);
   const speed=Math.hypot(vel.x,vel.y), moving=speed>32, settle=t-landingAt;
@@ -2358,18 +2376,18 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
   tilt=mix(tilt,active?clamp(gx*3+vel.x*.003,-6,6)+doze*3+peek*2.5-hoverEase*1.2:0,1-Math.exp(-dt/150));
   const clickAge=t-clickAt,bounce=active&&clickAge<500?Math.sin(clickAge/500*Math.PI*2)*Math.exp(-clickAge/210):0;
   const breathe=active?Math.sin(t/(doze>.5?1450:860+mood.calm*280))*.012*intensity:0;
-  const walkBob=behavior==='walking'?Math.abs(Math.sin((t-walkAt)/115))*3.4:0;
+  const walkBob=behavior==='walking'?Math.abs(Math.sin((t-walkAt)/115))*2.2:0;
   const anticipation=active&&hopAge>=0&&hopAge<145?Math.sin(hopAge/145*Math.PI)*.026:0;const squash=active?landing*.032+travel*.012+anticipation:0;
   const nod=(active&&doze>.15?Math.sin(t/850)*doze*2:0)+(clip?.nod||0)*8;
   ctx.clearRect(0,0,512,512);
-  ctx.save();ctx.translate(256,450-(grounded?walkBob:lift)+nod-(clip?.hop||0)*18);ctx.rotate(((grounded?tilt*.4:tilt)+(clip?.lean||0)*intensity+(mood.curiosity-.5)*3*intensity)*Math.PI/180);ctx.scale(1-breathe*.5-bounce*.025+squash,1+breathe+bounce*.045-squash);ctx.translate(-256,-450);
+  ctx.save();ctx.translate(256,450-(grounded?walkBob:lift)+nod-(clip?.hop||0)*18);ctx.rotate(((grounded?tilt*.20:tilt)+(clip?.lean||0)*intensity+(mood.curiosity-.5)*3*intensity)*Math.PI/180);ctx.scale(1-breathe*.5-bounce*.025+squash,1+breathe+bounce*.045-squash);ctx.translate(-256,-450);
   // Exactly one base pose per frame. Reaction art never overlaps the eye/wing rig.
   const directReaction=!clip&&reaction>=0&&t-reactionAt<650?reaction:-1;
   if(clip?.pose==='reaction'||directReaction>=0){
    const frame=clip?.pose==='reaction'?clip.reaction:directReaction;full(reactions,frame);visualMode='reaction';owl.dataset.sheet='reactions';owl.dataset.frame=String(frame);wing=0;flightEase=0;
   }else if(doze>.93&&!clip&&speed<20){full(reactions,6);visualMode='sleep';owl.dataset.sheet='reactions';owl.dataset.frame='6';wing=0;flightEase=0}
   else{
-   const flight=active&&(clip?.pose==='flight'||!clip&&(['flying','takeoff','landing'].includes(behavior)||!grounded&&speed>480));
+   const flight=active&&(clip?.pose==='flight'||!clip&&(['flying','takeoff','landing'].includes(behavior)||!grounded&&speed>390));
    flightEase=mix(flightEase,flight?1:0,1-Math.exp(-dt/(flight?100:150)));if(flight||flightEase>.06&&!clip){spread('flight',t,flightEase,1,{bank:clamp(vel.x/850,-1,1),energy:mood.energy,feet:travel});visualMode=flight?'flight':'folding';wing=flightEase}
    else if(clip?.point&&clip.wing>.08){const r=gestureTarget?.getBoundingClientRect();const side=r&&r.left+r.width/2>pos.x+size()/2?1:-1;spread('point',t,clip.wing,side,{bank:0,energy:mood.energy,feet:0});visualMode='point';wing=clip.wing}
    else if(clip?.wing>.15){spread('dance',t,clip.wing,1,{bank:0,energy:mood.energy,feet:clip.hop*.4});visualMode='dance';wing=clip.wing}
@@ -2391,7 +2409,7 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
   }else{pos={...target};vel={x:0,y:0}}
    const n=size();owl.dataset.obstructing=String(protectedRects.some(r=>SDK.physics.overlap({left:pos.x+n*.2,right:pos.x+n*.8,top:pos.y+n*.18,bottom:pos.y+n*.86},r)>n*n*.12));owl.style.transform='translate3d('+pos.x.toFixed(2)+'px,'+pos.y.toFixed(2)+'px,0)';positionSpeech();
   }
-  drawDt+=dt;const interval=canAnimate()&&floating&&Math.hypot(vel.x,vel.y)>20?0:canAnimate()&&life==='sleeping'?48:28;
+  drawDt+=dt;const interval=canAnimate()&&floating&&Math.hypot(vel.x,vel.y)>20?0:canAnimate()&&life==='sleeping'?100:canAnimate()&&life==='drowsy'?55:33;
   if(t-lastDraw>=interval||!canAnimate()){draw(t,Math.min(drawDt,70));lastDraw=t;drawDt=0;panel?.place(owl.getBoundingClientRect())}
   if(personality.prefs.mode!=='hidden'&&(canAnimate()||reaction>=0||floating&&Math.hypot(target.x-pos.x,target.y-pos.y)>.4))raf=requestAnimationFrame(frame);
  }
@@ -2440,8 +2458,8 @@ const chatter=options.dialogue||profile.dialogue||{welcome:['Hello! I’m here t
  listen(window,'PointerEvent' in window?'pointermove':'mousemove',pointer,{passive:true,capture:true});
  listen(window,'mouseout',e=>{if(!e.relatedTarget&&floating){dockHover=false;dockApproachUntil=0;if(panelOpen&&menuPointer)panel?.open(false);point=null;hovering=false;hoverSurface=null;gestureEngine.reset();leavePerch();hideSpeech();park();start()}},{passive:true});
  listen(window,'resize',()=>{if(floating){if(surface&&!rectFor(surface))leavePerch();if(!surface){if(point)target=choose(point.x,point.y);else park()}start()}},{passive:true});
- let lastViewportContext=-1000;listen(window,'scroll',()=>{cancelPlay();userInput();const now=performance.now();if(now-lastViewportContext>300){lastViewportContext=now;const visibleContext=profile.resolveViewport?.();if(visibleContext)changeContext(visibleContext,now)}if(floating){if(point){const el=document.elementFromPoint(point.x,point.y);if(!profile.resolveViewport)changeContext(identify(el),now);if(!surface)target=choose(point.x,point.y)}wake();start()}},{passive:true});
- const clickReactions=[1,2,8,3,4,5];
+ let lastViewportContext=-1000;listen(window,'scroll',()=>{cancelPlay();userInput();const now=performance.now();scrollDelta=window.scrollY-lastScrollY;lastScrollY=window.scrollY;scrollAt=now;if(Math.abs(scrollDelta)>22&&surface&&!ride)leavePerch(now);if(now-lastViewportContext>300){lastViewportContext=now;const visibleContext=profile.resolveViewport?.();if(visibleContext)changeContext(visibleContext,now)}if(floating){if(point){const el=document.elementFromPoint(point.x,point.y);if(!profile.resolveViewport)changeContext(identify(el),now);if(!surface)target=choose(point.x,point.y)}wake();start()}},{passive:true});
+ const clickReactions=[1,2,8,3,4,5];listen(document,'pointerup',e=>{if(e.pointerType!=='touch'||floating||!canAnimate()||e.target?.closest?.('#omniFollower,.owl-companion,.owl-speech,input,textarea,select'))return;const t=performance.now();if(t-lastTouchReact<1450)return;lastTouchReact=t;userInput(t);changeContext(identify(e.target),t);const action=resolve(e.target,e,'action');if(action){personality.feel('curious','touch-action');react(action.clip==='celebrate'?2:1)}else if(e.target?.closest?.('.gallery-card,.community-card,.feature-slide')){personality.feel('playful','touch-card');react(3)}else react(0)},{passive:true});
  listen(document,'click',e=>{if(e.target.closest?.('button,a,input,summary,select,label'))cancelPlay();if(!e.target.closest?.('.owl-companion,.owl-speech'))userInput();if(!floating||hold()||e.target===owl||e.target.closest?.('.owl-speech,.owl-companion'))return;const a=resolve(e.target,e,'action');if(a)perform(a,e.target);else if(!e.target.closest?.('a,button,input,summary,select,label')){const hit=gestureEngine.click(performance.now());if(hit)gestureEvent(hit)}},{passive:true});
  listen(document,'change',e=>{if(!floating)return;const a=resolve(e.target,e,'action');if(a)perform(a,e.target);},{passive:true});
  listen(document,'input',e=>{if(!floating||!e.target.matches?.('input[type=range]'))return;const a=resolve(e.target,e,'action');if(a)perform(a,e.target);},{passive:true});
@@ -2496,16 +2514,16 @@ const chatter={
 <script>
 (function(){
 const SDK=window.OmniOwlSDK;
-const extra={welcome:['Hello, creator!','Welcome back to the studio.','Ready to explore your camera?'],companion:['I can perch on a moving portrait.','If a card moves too quickly, I flap my wings.','The gallery portraits show different ways to use your camera.','Try hovering over a portrait.','I keep an eye on the section you are viewing.','I can keep you company while you explore.'],controls:['The preview has four tabs to explore.','The light theme is shown in the release preview.','Try switching from Studio effects to Voice presets.','The monitor is a website demonstration.'],features:['The comparison is a general overview.','Different premium apps have different capabilities.','Check which approach suits you.'],faq:['The FAQ opens when you select a question.','Android is supported; iPhone is not.','Your recordings are stored locally.'],jokes:['I may be a bird, but I am not a webcam.','I have wings; the app has windows.','My favourite keyboard shortcut is the one that lets me fly.','I am very good at watching the screen.','No feathers were harmed in this recording.']};const base=window.OmniOwlProfiles.dialogue;for(const [k,v] of Object.entries(extra))base[k]=[...(base[k]||[]),...v];const topicMap={'home':'hero','use-cases':'companion','whats-new':'controls','features':'dual','compare':'features','reviews':'companion','faq':'faq','footer':'download','updates':'download'};
+const extra={welcome:['Hello, creator!','Welcome back to the studio.','Ready to explore your camera?'],companion:['I can perch on a moving portrait.','If a card moves too quickly, I flap my wings.','The gallery portraits show different ways to use your camera.','Try hovering over a portrait.','I keep an eye on the section you are viewing.','I can keep you company while you explore.'],controls:['The preview has four tabs to explore.','The light theme is shown in the release preview.','Try switching from Studio effects to Voice presets.','The monitor is a website demonstration.'],features:['The comparison is a general overview.','Different premium apps have different capabilities.','Check which approach suits you.'],faq:['The FAQ opens when you select a question.','Android is supported; iPhone is not.','Your recordings are stored locally.'],jokes:['I may be a bird, but I am not a webcam.','I have wings; the app has windows.','My favourite keyboard shortcut is the one that lets me fly.','I am very good at watching the screen.','No feathers were harmed in this recording.']};extra.g_slider=['Whoa! That slide has places to be.','A little turbulence. I have wings!','My moving perch just left the station.','And that is why I practice landings.','I meant to do that. Almost.'];extra.companion.push('I will stay out of your way while you read.','Try a quick circle with your cursor.','I like a good landing almost as much as a clear recording.','I can balance on a card, but I cannot promise to be graceful.','I am here if you need a tour.');extra.jokes.push('I tried becoming a tripod. Too many legs.','My favorite camera angle is owl the way up.','I have a feather-light workflow.','A bird in the hand is worth two webcams.','I do not need a selfie stick; I have wings.');extra.controls.push('The Studio preview advances on its own.','You can choose a preview tab whenever you like.');extra.faq.push('The setup guide explains USB debugging and FFmpeg.','The Microsoft Store is the official download path.');const base=window.OmniOwlProfiles.dialogue;for(const [k,v] of Object.entries(extra))base[k]=[...(base[k]||[]),...v];const topicMap={'home':'hero','use-cases':'companion','whats-new':'controls','features':'dual','compare':'features','reviews':'companion','faq':'faq','footer':'download','updates':'download'};
 const topics={hero:{label:'the homepage',tips:['Your Android camera can work alongside your screen.','Scroll through the two monitors to see the Studio preview.']},companion:{label:'everyday uses',tips:['Hover over the moving portraits to see the different uses.','I might ride one of these cards if you leave me nearby.']},controls:{label:'What’s new',tips:['Select a tab to preview effects, voice presets, cursor effects or themes.']},dual:{label:'the feature showcase',tips:['Scroll to explore the Studio screenshots and capture tools.']},features:{label:'the comparison',tips:['Compare the three approaches to see what fits your workflow.']},faq:{label:'the FAQ',tips:['Open a question to learn about setup or local recordings.']},download:{label:'the download',tips:['Use the Microsoft Store link to install the Windows app.']}};
 function context(el){return topicMap[el?.closest?.('[id]')?.id]||topicMap[el?.closest?.('section[id],main[id],footer[id]')?.id]||'hero'}
-const profile={label:'Omni Owl',homeContext:'hero',memoryKey:'omnicapture-site-owl-v1',topics,contextDialogue:Object.fromEntries(Object.entries(topics).map(([k,v])=>[k,v.tips])),surfaces:'.navigation a,.header a,.hero-ctas a,.gallery-card,.community-card,.release-tab,.release-frame,.feature-slide,.compare-table,summary,.faq-question,.footer-inner a',resolveContext:context,resolveViewport(){const y=innerHeight*.45;for(const el of document.querySelectorAll('main[id],section[id],footer[id]')){const r=el.getBoundingClientRect();if(r.top<=y&&r.bottom>=y)return topicMap[el.id]||'hero'}return 'hero'},resolveAction(el,event,phase){const e=el?.closest?.('a,button,summary,.gallery-card,.community-card');if(!e)return null;const c=context(e),hover=phase==='hover';if(e.matches('.gallery-card,.community-card'))return null;if(e.matches('.release-tab'))return{id:'release-'+e.id,clip:hover?'guide':'nod',text:'Here is '+e.textContent.trim()+'.',context:'controls'};if(e.closest('.faq-section'))return{id:'faq-'+e.textContent.trim().slice(0,45),clip:hover?'guide':'think',context:'faq'};if(e.href?.includes('apps.microsoft.com'))return{id:'store-'+phase,clip:hover?'guide':'celebrate',text:'The Microsoft Store has our Windows app.',context:'download'};return null;},questions:[{topic:'hero',question:'What does OmniCapture do?',answer:'Record your Windows PC screen and Android phone camera together.'},{topic:'download',question:'Is it free?',answer:'Yes, get it from the Microsoft Store.'},{topic:'faq',question:'Does it work with iPhone?',answer:'No, it works with Android phones.'},{topic:'faq',question:'Where are my recordings?',answer:'They save to your PC.'},{topic:'controls',question:'Where can I preview Studio?',answer:'Take a look at What’s new and Features.'}],tour:[{selector:'#home',text:'Start with the two-monitor overview.'},{selector:'#use-cases',text:'See the everyday camera use cases.'},{selector:'#whats-new',text:'Explore What’s new in Studio.'},{selector:'#features',text:'See the feature screenshots.'},{selector:'#compare',text:'Compare your options.'},{selector:'#faq',text:'Find setup answers.'}]};
+const profile={label:'Omni Owl',homeContext:'hero',memoryKey:'omnicapture-site-owl-v1',topics,contextDialogue:Object.fromEntries(Object.entries(topics).map(([k,v])=>[k,v.tips])),surfaces:'.navigation a,.header a,.hero-ctas a,.monitor-stage>.monitor-assembly,.desk-divider,.gallery-card,.community-card,.release-tab,.release-frame,.feature-slide,.compare-table,summary,.faq-question,.footer-inner a',resolveContext:context,resolveViewport(){const y=innerHeight*.45;for(const el of document.querySelectorAll('main[id],section[id],footer[id]')){const r=el.getBoundingClientRect();if(r.top<=y&&r.bottom>=y)return topicMap[el.id]||'hero'}return 'hero'},resolveAction(el,event,phase){const e=el?.closest?.('a,button,summary,.gallery-card,.community-card');if(!e)return null;const c=context(e),hover=phase==='hover';if(e.matches('.gallery-card,.community-card'))return{id:'portrait-'+(e.getAttribute('aria-label')||e.textContent.trim().slice(0,28)),clip:hover?'balance':'nod',text:hover?null:['Look at the different ways to use your phone camera.','One phone, so many possible setups.'],context:c};if(e.matches('.release-tab'))return{id:'release-'+e.id,clip:hover?'guide':'nod',text:'Here is '+e.textContent.trim()+'.',context:'controls'};if(e.closest('.faq-section'))return{id:'faq-'+e.textContent.trim().slice(0,45),clip:hover?'guide':'think',context:'faq'};if(e.href?.includes('apps.microsoft.com'))return{id:'store-'+phase,clip:hover?'guide':'celebrate',text:'The Microsoft Store has our Windows app.',context:'download'};return null;},questions:[{topic:'hero',question:'What does OmniCapture do?',answer:'Record your Windows PC screen and Android phone camera together.'},{topic:'download',question:'Is it free?',answer:'Yes, get it from the Microsoft Store.'},{topic:'faq',question:'Does it work with iPhone?',answer:'No, it works with Android phones.'},{topic:'faq',question:'Where are my recordings?',answer:'They save to your PC.'},{topic:'controls',question:'Where can I preview Studio?',answer:'Take a look at What’s new and Features.'}],tour:[{selector:'#home',text:'Start with the two-monitor overview.'},{selector:'#use-cases',text:'See the everyday camera use cases.'},{selector:'#whats-new',text:'Explore What’s new in Studio.'},{selector:'#features',text:'See the feature screenshots.'},{selector:'#compare',text:'Compare your options.'},{selector:'#faq',text:'Find setup answers.'}]};
 const m=matchMedia('(max-width:800px)');
-SDK.mount({directions:'omni-web-691bb49d53b02576.webp',reactions:'omni-web-1da169dffaacf8f6.webp',profile,dialogue:window.OmniOwlProfiles.dialogue,settings:{size:m.matches?72:86,glow:.48,speech:'normal',mode:'follow',motion:1,playful:true}});
-m.addEventListener('change',()=>SDK.instance?.setSettings({size:m.matches?72:86}));
+SDK.mount({directions:'omni-web-691bb49d53b02576.webp',reactions:'omni-web-1da169dffaacf8f6.webp',profile,dialogue:window.OmniOwlProfiles.dialogue,settings:{size:m.matches?68:80,glow:.42,speech:'normal',mode:'follow',motion:1,playful:true}});
+m.addEventListener('change',()=>SDK.instance?.setSettings({size:m.matches?68:80}));
 })();
 </script>
-<button id="site-motion-toggle" type="button" hidden>Enable animations</button>
+
 </body>
 </html>
 
