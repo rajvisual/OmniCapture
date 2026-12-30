@@ -1,6 +1,6 @@
 # OmniCapture Studio — Quick Setup Guide
 
-Follow these 3 quick steps after installing **OmniCapture Studio** from the Microsoft Store or GitHub.
+**[Install OmniCapture Studio free from the Microsoft Store](https://apps.microsoft.com/detail/9P73JF2RW3LZ?hl=en-us)** (recommended for Windows). Then follow these three quick steps. If you are building from source, see the [developer instructions](../README.md#for-developers).
 
 ---
 
@@ -39,3 +39,4 @@ Works on **Android 11 or later**:
 2. Open **Settings → Devices** and click **Enable in Zoom** once (grants Windows permissions for **OmniCapture Camera**).
 3. Restart Chrome, Edge, Brave, or Zoom, then select **OmniCapture Camera** (or **OBS Virtual Camera**) in your video settings.
 4. **OBS Studio tip:** In OBS → **Video Capture Device** properties, set **Buffering** to **Disable** for the lowest delay.
+

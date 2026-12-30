@@ -1,6 +1,8 @@
 # Microsoft Store Publishing Guide (MSIX / APPX)
 
-This document tracks the requirements and steps to package and publish **OmniCapture Desktop** (`desktop/`) to the **Microsoft Store**.
+**For users:** OmniCapture Studio is available free on the [Microsoft Store](https://apps.microsoft.com/detail/9P73JF2RW3LZ?hl=en-us). Install it there, then follow the [setup guide](SETUP.md). [Official website](https://rajvisual.github.io/OmniCapture/).
+
+**For maintainers:** This document tracks the requirements and steps for preparing future Microsoft Store updates from the desktop source. The checklist below is a reference for future submissions, not a list of blockers for the live Store listing.
 
 ## 1. Partner Center Identity Setup
 
@@ -44,3 +46,4 @@ Generated `.appx` / `.msix` packages will appear under `desktop/release/`.
 - [ ] Bundle signed/clean `ffmpeg.exe` in `bin/` (or verify external FFmpeg fallback notice in Store listing description) and keep [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) accurate.
 - [ ] Run **Windows App Certification Kit (WACK)** locally against the generated `.appx` / `.msix` before uploading to Partner Center.
 - [ ] Capture `1366x768`+ Light and Dark Store screenshots (`Capture Studio`, `Phone + Camera`, `Library`, `Settings`).
+
