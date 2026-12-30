@@ -1,5 +1,7 @@
 # Installation Guide
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 This guide provides step-by-step instructions for setting up **OmniCapture** on Windows 10 and Windows 11.
 
 ---

@@ -1,5 +1,7 @@
 # OmniCapture Studio — Official Desktop Application Guide & Architecture
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 ---
 
 ## 1. Executive Summary

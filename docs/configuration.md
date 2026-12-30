@@ -1,5 +1,7 @@
 # Configuration Guide
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 OmniCapture stores application preferences and cloud sync settings in a local JSON configuration file named `config.json`.
 
 A template with safe defaults is provided as `config.example.json`.

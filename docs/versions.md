@@ -1,5 +1,7 @@
 # OmniCapture Version Catalog & Evolution Guide
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 Welcome to the **OmniCapture Version Catalog**. Every release of OmniCapture is engineered with a distinct purpose, unique capabilities, and standalone portability.
 
 Whether you prefer a lightweight terminal-based CLI for automated scripts or a full-fledged broadcast workstation inspired by OBS Studio and DaVinci Resolve, you can choose and run the version that fits your workflow.

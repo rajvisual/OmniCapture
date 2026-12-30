@@ -1,5 +1,7 @@
 # Troubleshooting Guide
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 This guide covers common issues, error codes, and step-by-step solutions for **OmniCapture**.
 
 ---

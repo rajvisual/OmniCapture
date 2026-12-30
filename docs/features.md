@@ -1,5 +1,7 @@
 # OmniCapture Feature Deep-Dive
 
+> **Historical documentation:** This guide covers earlier OmniCapture implementations. For the current Windows Studio, start with the [Store setup guide](SETUP.md). For current source development, see [development and architecture](development.md).
+
 This document provides a detailed technical and operational breakdown of all verified features in **OmniCapture**.
 
 ---
@@ -194,4 +196,3 @@ OmniCapture provides an automated PyInstaller build pipeline (`scripts/build_sta
 - **Self-Contained Runtime**: Bundles Python 3.12, CustomTkinter, Pillow, Pystray, SDL2, and FFmpeg/scrcpy binaries into a single directory.
 - **Dynamic Resource Path Resolver (`core/resource_path.py`)**: Automatically detects whether code is executing from source or unpacked via `sys._MEIPASS`, ensuring binary lookups (`bin/adb.exe`, `bin/scrcpy.exe`) and recordings folder paths never break across environments.
 - **Zero Host Footprint**: Does not modify Windows registry or require admin rights to run. Can be executed directly from a USB flash drive or any folder.
-
