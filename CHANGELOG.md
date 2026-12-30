@@ -5,6 +5,14 @@ All notable changes to the **OmniCapture** project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Repository maintenance (2026-12-30)
+
+- Reworked Store-first user documentation, contributor and security guidance.
+- Clarified current Electron desktop architecture and historical Python documents.
+- Added Windows desktop CI, issue templates, a PR checklist and support documentation.
+- The website now includes the Omni Owl 3.1 companion; this is separate from the Windows app.
+- No desktop binaries were published as part of these repository updates. See [source version](desktop/package.json) and install updates from the [Microsoft Store](https://apps.microsoft.com/detail/9P73JF2RW3LZ?hl=en-us).
+
 ## [3.0.2 Revision 12] - 2026-12-21
 
 - Removed Liquid Glass and its transparency slider. Former Glass profiles open in Light.

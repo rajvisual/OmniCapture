@@ -13,7 +13,8 @@
     <a href="#get-started"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 and 11"></a>
     <a href="#get-started"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white" alt="Android 11 or later"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-6D5EFC" alt="Apache 2.0 license"></a>
-    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Source-v3.0.6-6D5EFC" alt="Repository source version 3.0.6"></a>
+    <a href="desktop/package.json"><img src="https://img.shields.io/badge/Source-v3.0.6-6D5EFC" alt="Repository source version 3.0.6"></a>
+    <a href="https://github.com/rajvisual/OmniCapture/actions/workflows/desktop-ci.yml"><img src="https://github.com/rajvisual/OmniCapture/actions/workflows/desktop-ci.yml/badge.svg?branch=main" alt="Desktop CI status"></a>
   </p>
   <p><a href="#features">Features</a> · <a href="#get-started">Setup</a> · <a href="#workspace">Screenshots</a> · <a href="#for-developers">For developers</a> · <a href="https://github.com/rajvisual/OmniCapture/issues">Support</a></p>
 </div>
