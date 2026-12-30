@@ -1,0 +1,4 @@
+:root{--motion2-ease:cubic-bezier(.22,1,.36,1)}
+.motion2-word{display:inline-block;vertical-align:bottom;overflow:hidden;padding-bottom:.06em;margin-bottom:-.06em}.motion2-word>span{display:inline-block}
+html[data-cine-motion=full] h2[data-motion2-title]{animation:none!important;opacity:1!important;translate:none!important}html[data-cine-motion=full] h2[data-motion2-title][data-motion2-state=pending] .motion2-word>span{transform:translateY(108%);opacity:0}html[data-cine-motion=full] h2[data-motion2-title][data-motion2-state=shown] .motion2-word>span{animation:motion2-word-enter .75s var(--motion2-ease) var(--word-delay,0ms) both}@keyframes motion2-word-enter{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){html:not([data-motion-choice=full]) .motion2-word>span{transition:none!important;animation:none!important;transform:none!important;opacity:1!important}}

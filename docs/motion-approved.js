@@ -1,0 +1,7 @@
+(()=>{
+ const reduced=window.omniReducedMotion||matchMedia('(prefers-reduced-motion: reduce)');
+ const allowed=()=>!reduced.matches&&!document.hidden;
+ // Word masks remain real accessible headings; keep spaces and natural wrapping.
+ const headings=[...document.querySelectorAll('.gallery-intro h2,.release-heading h2,.feature-heading h2,.compare-heading h2,.community-heading h2,.faq-heading h2')];
+ if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.dataset.motion2State='shown';observer.unobserve(e.target)}})},{threshold:.22,rootMargin:'0px 0px -5% 0px'});headings.forEach(h=>{const words=h.innerText.trim().replace(/\s+/g,' ');if(!words)return;h.setAttribute('aria-label',words);h.replaceChildren();words.split(/\s+/).forEach((word,i)=>{if(i)h.append(h.id==='gallery-title'&&i===2?document.createElement('br'):document.createTextNode(' '));const wrap=document.createElement('span');wrap.className='motion2-word';wrap.setAttribute('aria-hidden','true');wrap.style.setProperty('--word-delay',`${Math.min(i,6)*45}ms`);const span=document.createElement('span');span.textContent=word;wrap.append(span);h.append(wrap)});h.dataset.motion2Title='true';h.dataset.motion2State=allowed()?'pending':'shown';observer.observe(h)});reduced.addEventListener('change',()=>{if(!allowed())headings.forEach(h=>h.dataset.motion2State='shown')})}
+})();
