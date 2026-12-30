@@ -24,7 +24,7 @@
 
 OmniCapture brings Windows screen recording and Android camera capture into one workspace. Use the camera you already own for lessons, tutorials, demos and video calls, without creating an OmniCapture account.
 
-**Available free on the Microsoft Store.** The Store is the recommended install and update path for the desktop app. GitHub hosts source code, documentation and historical releases.
+**Available free on the Microsoft Store.** The Store is the recommended install and update path for the desktop app. GitHub hosts source code, documentation and historical releases. The Releases sidebar may show an older build; install and update through the Store.
 
 ## Features
 
@@ -115,7 +115,7 @@ The current desktop source on the main branch is Electron, React and TypeScript,
 ```powershell
 git clone https://github.com/rajvisual/OmniCapture.git
 cd OmniCapture\desktop
-npm install
+npm ci
 npm run dev
 npm test
 ```
@@ -150,8 +150,8 @@ The original Python CLI is archived on the [classic-cli branch](https://github.c
 
 ## Help and contribute
 
-- [Report a bug or request a feature](https://github.com/rajvisual/OmniCapture/issues)
-- [Contribution guidelines](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md)
+- [Report a bug or request a feature](https://github.com/rajvisual/OmniCapture/issues/new/choose)
+- [Contribution guidelines](CONTRIBUTING.md) · [Developer architecture](docs/development.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security reporting](SECURITY.md)
 - [Apache 2.0 license](LICENSE)
 

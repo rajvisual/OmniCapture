@@ -1,36 +1,24 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported source
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
-| < 1.0   | :x:                |
+OmniCapture Studio's actively developed desktop source is the 3.x line on `main`. The Microsoft Store is the recommended distribution and update channel. Earlier Python and native releases are retained as historical versions; security fixes are not guaranteed for them. The Store's installed version may differ from the source version.
 
----
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Do not post exploit details, private logs, credentials, or recordings in a public issue.
 
-The OmniCapture team takes the security of our application, user data, and connected devices seriously.
+- Start with [GitHub Security Advisories](https://github.com/rajvisual/OmniCapture/security/advisories). Use **Report a vulnerability** if private reporting is available.
+- If it is unavailable, contact the maintainer privately through the contact information on [RajVisual's profile](https://github.com/rajvisual). If you cannot establish a private channel, open a public issue asking for a private contact method without disclosing vulnerability details.
 
-If you discover a security vulnerability in OmniCapture:
+Include the affected version, installation source, impact, reproducible steps and sanitized diagnostic information. Please allow time to investigate and coordinate disclosure. Response and patch timelines depend on severity and maintainer availability.
 
-1. **Do not disclose the issue publicly** on GitHub issues, pull requests, or forums.
-2. Please report the vulnerability privately to the project maintainers via GitHub Private Vulnerability Reporting or via email.
-3. In your report, please include:
-   - A description of the vulnerability and its potential impact.
-   - Step-by-step reproduction instructions or a minimal proof of concept.
-   - Any suggested mitigations or fixes.
+## Safer device use
 
-### Response Timeline
-- You will receive an initial response acknowledging your report within 48 hours.
-- A technical assessment and remediation plan will be provided within 5 business days.
-- A security release will be published once the patch is thoroughly validated.
+- Authorize USB debugging only on computers and devices you trust.
+- Avoid wireless debugging on public or untrusted networks; disable debugging when no longer needed.
+- Keep your Windows app, Android device and FFmpeg up to date.
+- Never share ADB identifiers, recordings, OAuth credentials, or tokens in issues.
+- Only install the current app from the [official Microsoft Store listing](https://apps.microsoft.com/detail/9P73JF2RW3LZ?hl=en-us) or inspect and build source yourself.
 
----
-
-## Security Best Practices for Users
-
-- **ADB Authorization**: Only accept USB debugging authorization prompts from computers you trust.
-- **Wireless ADB**: When using Wireless TCP/IP mode (`adb tcpip 5555`), ensure your phone is connected to a secure, private Wi-Fi network. Anyone on an open/public Wi-Fi network could attempt to connect to port 5555 if device authorization is already granted.
-- **Credentials & Tokens**: Never commit or share your `client_secrets.json` or `drive_token.json` files. OmniCapture automatically excludes these in `.gitignore`.
+For ordinary bugs or troubleshooting, use [GitHub Issues](https://github.com/rajvisual/OmniCapture/issues).

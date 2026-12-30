@@ -1,71 +1,56 @@
-# Contributing to OmniCapture
+# Contributing to OmniCapture Studio
 
-Thank you for your interest in contributing to **OmniCapture**! We welcome community contributions, bug reports, feature suggestions, and documentation improvements.
+Thank you for helping improve OmniCapture. The current Windows studio lives in `desktop/`; the original Python implementation is retained for historical and compatibility work.
 
----
+## Before you start
 
-## 📋 Code of Conduct
+- Check [existing issues](https://github.com/rajvisual/OmniCapture/issues).
+- For installation and phone troubleshooting, follow [the Store setup guide](docs/SETUP.md).
+- For vulnerabilities, use [private security reporting](SECURITY.md), not a public issue.
+- Follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). Please maintain a welcoming, respectful, and collaborative environment.
+## Build and test the desktop source
 
----
+Use Windows 10/11 x64, Git, Node.js 22 and npm. FFmpeg and an authorized Android device are needed for relevant manual capture tests.
 
-## 🛠️ How to Contribute
+```powershell
+git clone https://github.com/rajvisual/OmniCapture.git
+cd OmniCapture/desktop
+npm ci
+npm run dev
+```
 
-### 1. Reporting Bugs
-- Search existing issues to ensure the bug has not already been reported.
-- Open a new issue with a clear title and description.
-- Include:
-  - Windows version and PowerShell / Terminal version.
-  - Android device brand, model, and Android OS version.
-  - Connection type (USB 2.0 / USB 3.0 / Wi-Fi).
-  - Exact command executed.
-  - Complete terminal error output and logs.
+In another terminal, from `desktop/`:
 
-### 2. Suggesting Enhancements
-- Open a feature request issue describing the enhancement.
-- Explain the real-world use case and how it benefits users.
-- Outline possible implementation ideas or technical constraints.
+```powershell
+npx tsc --noEmit
+npm run build
+npm test
+```
 
-### 3. Submitting Code Changes
+The automated suite includes Windows binary checks and media regression tests. FFmpeg-dependent tests may skip if the tools are unavailable. A real device and manual virtual-camera/capture smoke test are still needed for changes to recording, ADB, permissions, or media pipelines.
 
-1. **Fork the repository** on GitHub.
-2. **Clone your fork** locally:
-   ```bash
-   git clone https://github.com/rajvisual/OmniCapture.git
-   cd OmniCapture
-   ```
-3. **Create a topic branch**:
-   ```bash
-   git checkout -b feature/my-new-feature
-   ```
-4. **Set up your Python virtual environment**:
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
-5. **Implement your changes**:
-   - Write clean, readable, documented Python code conforming to PEP 8 standards.
-   - Maintain compatibility with Python 3.10+.
-   - Ensure changes run properly on Windows.
-6. **Run tests**:
-   ```powershell
-   python -m unittest discover -s tests
-   ```
-7. **Commit your changes**:
-   ```bash
-   git commit -m "feat: add support for custom camera fps profiles"
-   ```
-8. **Push to your fork and submit a Pull Request**:
-   ```bash
-   git push origin feature/my-new-feature
-   ```
+## Where to work
 
----
+| Area | Path |
+| --- | --- |
+| Renderer and UI | `desktop/src/` |
+| Electron entry point and IPC | `desktop/electron/` |
+| Recording and device services | `desktop/electron/services/` |
+| Native helpers | `desktop/native/studio/` |
+| Desktop tests | `desktop/tests/` |
+| Website and Omni Owl | [gh-pages/docs](https://github.com/rajvisual/OmniCapture/tree/gh-pages/docs) |
+| Original Python CLI | [classic-cli](https://github.com/rajvisual/OmniCapture/tree/classic-cli) |
 
-## 🧪 Testing Guidelines
+## Submit a pull request
 
-- All Python code must compile with zero errors: `python -m py_compile omni.py core/*.py`.
-- Do not commit sensitive files, personal file paths, tokens, or video recordings.
-- Maintain documentation integrity when changing command flags or configuration options.
+1. Fork the repository and create a focused branch.
+2. Make the smallest relevant change; add regression tests where practical.
+3. Run the checks above. Include screenshots for UI changes and describe device-specific limitations.
+4. Explain the problem, approach, and test results in the PR. Link the relevant issue.
+
+Do not commit personal recordings, device identifiers, environment files, OAuth credentials, tokens or signing material. Do not include secrets in logs or screenshots. Keep unrelated formatting and generated binaries out of your change.
+
+The Microsoft Store is the recommended distribution channel. Signing, packaging and Store submissions are maintainer tasks, not required for normal contributions.
+
+See [development and architecture](docs/development.md) for the repository map.
